@@ -39,6 +39,7 @@ import com.mdmesh.core.config.standardSections
 import com.mdmesh.core.location.LocationModeStore
 import com.mdmesh.core.power.PowerModeStore
 import com.mdmesh.core.command.handlers.KioskClearPinLockoutHandler
+import com.mdmesh.core.command.handlers.WifiListHandler
 import com.mdmesh.core.command.handlers.KioskEnterHandler
 import com.mdmesh.core.command.handlers.KioskExitHandler
 import com.mdmesh.core.kiosk.AndroidKioskHomeSwitch
@@ -53,6 +54,7 @@ import com.mdmesh.core.kiosk.SharedPrefsExitJournal
 import com.mdmesh.core.command.handlers.PolicyApplyHandler
 import com.mdmesh.core.device.AppInventoryCollector
 import com.mdmesh.core.device.HardwareIdCollector
+import com.mdmesh.core.device.SavedWifiNetworks
 import com.mdmesh.core.sync.HardwareIdSource
 import com.mdmesh.core.sync.KioskGuardWorker
 import com.mdmesh.core.sync.LastCheckIn
@@ -447,6 +449,12 @@ object AgentModule {
 
     @Provides @IntoSet
     fun provideKioskClearPinLockoutHandler(gate: ExitPinGate): CommandHandler = KioskClearPinLockoutHandler(gate)
+
+    @Provides @IntoSet
+    fun provideWifiListHandler(@ApplicationContext context: Context, handle: DpmHandle): CommandHandler {
+        val networks = SavedWifiNetworks(context, isDeviceOwner = { handle.dpm.isDeviceOwnerApp(context.packageName) })
+        return WifiListHandler(networks::read)
+    }
 
     @Provides
     @IntoSet

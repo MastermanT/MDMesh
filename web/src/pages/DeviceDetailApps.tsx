@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { Application } from '../api/applications';
 import type { CommandHistoryItem, QueueCommandRequest } from '../api/commands';
 import type { AppInfo } from '../api/deviceApps';
@@ -21,76 +21,15 @@ import {
   Tooltip,
   type Column,
 } from '../ui';
-import { appsCsv, byLabel, filterApps, latestScan, scanProgress } from '../data/deviceApps';
+import { appsCsv, byLabel, filterApps, latestScan } from '../data/deviceApps';
+import { useCommandRead, type CommandReadState, type Queue } from './useCommandRead';
 import { DASH } from './deviceDetailFormat';
 
-/** How long Scan now waits for the device, as the kiosk picker does (api/deviceApps runForResult). */
-const SCAN_TIMEOUT_MS = 75_000;
+const SCAN_REQUEST: QueueCommandRequest = { type: 'apps.scan' };
 
-/** The page's queue: toasts the outcome, nudges the device and refreshes the polled history. */
-type Queue = (
-  label: string,
-  request: () => QueueCommandRequest,
-  onQueued?: (cmdId: number | string | undefined) => void,
-) => Promise<boolean>;
-
-export interface AppScanState {
-  /** Queued and not answered yet (and not timed out). */
-  scanning: boolean;
-  /** Why the last Scan now gave no list. */
-  error: string | null;
-  start: () => void;
-}
-
-/**
- * Scan now: queues apps.scan through the page's queue and follows it in the page's polled history, so there is no
- * second poll. Kept by the page, so a scan in flight survives a tab change; a different device forgets it.
- */
-export function useAppScan(number: string | undefined, history: readonly CommandHistoryItem[], queue: Queue): AppScanState {
-  const [queueing, setQueueing] = useState(false);
-  const [queued, setQueued] = useState<string | null>(null);
-  const [timedOut, setTimedOut] = useState(false);
-  const seq = useRef(0);
-
-  useEffect(() => {
-    seq.current++;
-    setQueueing(false);
-    setQueued(null);
-    setTimedOut(false);
-  }, [number]);
-
-  const progress = queued ? scanProgress(history, queued) : null;
-  const waiting = progress?.state === 'pending';
-  useEffect(() => {
-    if (!waiting) return;
-    const t = setTimeout(() => setTimedOut(true), SCAN_TIMEOUT_MS);
-    return () => clearTimeout(t);
-  }, [queued, waiting]);
-
-  async function start() {
-    const mine = ++seq.current;
-    setQueueing(true);
-    setQueued(null);
-    setTimedOut(false);
-    try {
-      await queue('App scan', () => ({ type: 'apps.scan' }), (cmdId) => {
-        if (mine === seq.current && cmdId != null) setQueued(String(cmdId));
-      });
-    } finally {
-      if (mine === seq.current) setQueueing(false);
-    }
-  }
-
-  return {
-    scanning: queueing || (waiting && !timedOut),
-    error:
-      progress?.state === 'failed'
-        ? progress.reason
-        : waiting && timedOut
-          ? 'Timed out waiting for the device (is it online?)'
-          : null,
-    start: () => void start(),
-  };
+/** Scan now: apps.scan, followed in the page's polled history (useCommandRead). */
+export function useAppScan(number: string | undefined, history: readonly CommandHistoryItem[], queue: Queue): CommandReadState {
+  return useCommandRead(number, history, queue, 'App scan', SCAN_REQUEST);
 }
 
 const COLUMNS: ReadonlyArray<Column<AppInfo>> = [
@@ -139,7 +78,7 @@ export function AppsTab({
   number: string;
   history: readonly CommandHistoryItem[];
   loaded: boolean;
-  scan?: AppScanState;
+  scan?: CommandReadState;
   /** The library, as the device page loads it; null while it loads, or when this role can't read it. */
   library?: readonly Application[] | null;
 }) {
@@ -198,21 +137,21 @@ export function AppsTab({
               </Tooltip>
             ) : null}
             {scan ? (
-              <Button size="sm" icon={<IconSync />} pending={scan.scanning} pendingLabel="Scanning…" onClick={scan.start}>
+              <Button size="sm" icon={<IconSync />} pending={scan.running} pendingLabel="Scanning…" onClick={scan.start}>
                 Scan now
               </Button>
             ) : null}
           </>
         }
       />
-      {scan?.error || scan?.scanning || all.length ? (
+      {scan?.error || scan?.running || all.length ? (
         <div className="v2-device-apps__body">
           {scan?.error ? (
             <Callout tone="alert" role="alert" icon={<IconWarning size={16} />}>
               {scan.error}
             </Callout>
           ) : null}
-          {scan?.scanning ? (
+          {scan?.running ? (
             <p className="v2-device-meta" role="status">
               Asking the device for its apps…
             </p>

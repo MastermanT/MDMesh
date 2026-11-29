@@ -63,7 +63,7 @@ advertises `tier: "none"` until the `:remote` module is implemented, so no `remo
 
 ### device
 Device actions (`DeviceAction.ADVERTISED_KEYS`). For each, the command type and the token are the same
-string, except `configApply` and `kioskClearPinLockout`.
+string, except `configApply`, `kioskClearPinLockout` and `wifiNetworks`.
 
 | key | token | command |
 |-----|-------|---------|
@@ -80,6 +80,7 @@ string, except `configApply` and `kioskClearPinLockout`.
 | `configApply` | `device.configApply` | `config.apply` |
 | `locationOff` | `device.locationOff` | `device.locationMode` with `mode: "off"` (1.4: the agent honours `off`; older agents read it as passive) |
 | `kioskClearPinLockout` | `device.kioskClearPinLockout` | `kiosk.clearPinLockout` (1.11, agent 0.5.0) |
+| `wifiNetworks` | `device.wifiNetworks` | `wifi.list` (1.13, agent 0.7.0) |
 
 ## Command types
 
@@ -105,6 +106,7 @@ can arrive first or alone. Agents must not rely on the order: each command stand
 | `kiosk.enter` | — | `{ mode, allowedPackages, pinPackage, features, exitMode, password, theme }` (`KioskApplyPayload`); `features.lockButtons` blocks the power menu, `features.lockVolume` (1.4) blocks volume changes and mutes while in kiosk; `theme.backgroundImage` `{ url, sha256 }` (agent 0.5.0) is an image the agent downloads only over HTTPS (an `http://` URL, which the server queues as-is on an HTTP-only install, is refused and the agent keeps `theme.backgroundColor`), checks by SHA-256 (at most 10 MB and 16 megapixels) and draws behind the launcher, keeping `theme.backgroundColor` on any failure; 1.10 adds optional `fit` (`fit`) and `focalX`/`focalY` (0..1), sent only when not the default (fill, centre); the server refuses a `password` that isn't 6 to 12 digits (or empty), and replaces `"configuredPin": true` (an admin request, never sent to the agent) with the target device's own configuration PIN; `{ "configured": true }` (admin API only, never on the wire) is Return to configured kiosk: the server sends the device's configuration kiosk, the same block `config.apply` carries, built when the device picks the command up |
 | `kiosk.exit` | — | none |
 | `kiosk.clearPinLockout` | `device.kioskClearPinLockout` | none (1.11): clears the exit PIN's wrong-PIN count and any lockout; the device stays in kiosk. Result `done` with a detail saying what it cleared (also when there was nothing), `failed` when the cleared count couldn't be saved |
+| `wifi.list` | `device.wifiNetworks` | none (1.13). Result `done` with detail `{ networks: [{ networkId, ssid, security, hidden?, macRandomization?, proxy?, connected? }], locationOff? }`: every saved network as the Device Owner sees it (`WifiManager.getConfiguredNetworks`), never a password (Android masks them). `security`: `open`, `wep`, `wpa`, `wpa3`, `owe`, `eap` or `other`; `macRandomization` (`none`, `persistent`, `nonPersistent`, `auto`) only on Android 13+; `proxy` `{ host, port, exclusions }` or `{ pacUrl }`. Android lists nothing while Location is off: then `locationOff: true` and no networks. `failed` with the reason when the agent isn't Device Owner, has no location permission, or the device has no Wi-Fi |
 | `device.lock` | `device.lock` | none |
 | `device.reboot` | `device.reboot` | none (DO). The agent saves `done: rebooting` before the reboot and sends it on the first check-in after boot; a refusal (such as during a phone call) is `failed` with a plain detail |
 | `device.lockscreenMessage` | `device.lockscreenMessage` | `{ message }` (empty clears it) |

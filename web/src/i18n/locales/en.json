@@ -216,6 +216,9 @@
   "device.kiosk.setupWait.waiting": {
     "defaultMessage": "Waiting for setup to finish"
   },
+  "device.read.timedOut": {
+    "defaultMessage": "Timed out waiting for the device (is it online?)"
+  },
   "device.retryApply.appPermissionsUnsupported": {
     "defaultMessage": "The device applied all but the app permission rules, which its agent can’t apply. Sending it again changes nothing."
   },
@@ -225,6 +228,120 @@
   },
   "device.retryApply.notSent": {
     "defaultMessage": "Not sent"
+  },
+  "device.wifi.asking": {
+    "defaultMessage": "Asking the device for its saved networks…"
+  },
+  "device.wifi.col.mac": {
+    "defaultMessage": "MAC address"
+  },
+  "device.wifi.col.network": {
+    "defaultMessage": "Network"
+  },
+  "device.wifi.col.proxy": {
+    "defaultMessage": "Proxy"
+  },
+  "device.wifi.col.security": {
+    "defaultMessage": "Security"
+  },
+  "device.wifi.connected": {
+    "defaultMessage": "Connected"
+  },
+  "device.wifi.count": {
+    "defaultMessage": "{count, plural, one {# network} other {# networks}}"
+  },
+  "device.wifi.hidden": {
+    "defaultMessage": "Hidden"
+  },
+  "device.wifi.listed": {
+    "defaultMessage": "listed"
+  },
+  "device.wifi.loading": {
+    "defaultMessage": "Loading the last list"
+  },
+  "device.wifi.locationOff": {
+    "defaultMessage": "Location is off on the device"
+  },
+  "device.wifi.locationOffText": {
+    "defaultMessage": "Android lists saved networks only while Location is on. Turn it on (the configuration’s Location services), then read the networks again."
+  },
+  "device.wifi.mac.auto": {
+    "defaultMessage": "Randomized (Android decides)"
+  },
+  "device.wifi.mac.nonPersistent": {
+    "defaultMessage": "Randomized (changes)"
+  },
+  "device.wifi.mac.none": {
+    "defaultMessage": "Device MAC"
+  },
+  "device.wifi.mac.persistent": {
+    "defaultMessage": "Randomized (per network)"
+  },
+  "device.wifi.mac.unknown": {
+    "defaultMessage": "Not reported",
+    "description": "MAC setting of a network on Android 12 or older, which apps cannot read"
+  },
+  "device.wifi.noList": {
+    "defaultMessage": "No recent list"
+  },
+  "device.wifi.noListAsk": {
+    "defaultMessage": "Read networks asks it for its saved networks."
+  },
+  "device.wifi.noListText": {
+    "defaultMessage": "The device’s recent commands hold no finished Wi-Fi list."
+  },
+  "device.wifi.none": {
+    "defaultMessage": "The device has no saved networks"
+  },
+  "device.wifi.proxy.none": {
+    "defaultMessage": "None"
+  },
+  "device.wifi.proxy.pac": {
+    "defaultMessage": "PAC: {url}"
+  },
+  "device.wifi.queueLabel": {
+    "defaultMessage": "Wi-Fi list",
+    "description": "Name of the command in toasts"
+  },
+  "device.wifi.readNow": {
+    "defaultMessage": "Read networks",
+    "description": "Asks the device for its saved Wi-Fi networks"
+  },
+  "device.wifi.reading": {
+    "defaultMessage": "Reading…"
+  },
+  "device.wifi.security.eap": {
+    "defaultMessage": "Enterprise (802.1X)"
+  },
+  "device.wifi.security.open": {
+    "defaultMessage": "Open"
+  },
+  "device.wifi.security.other": {
+    "defaultMessage": "Other"
+  },
+  "device.wifi.security.owe": {
+    "defaultMessage": "Enhanced Open"
+  },
+  "device.wifi.security.wep": {
+    "defaultMessage": "WEP"
+  },
+  "device.wifi.security.wpa": {
+    "defaultMessage": "WPA/WPA2 Personal"
+  },
+  "device.wifi.security.wpa3": {
+    "defaultMessage": "WPA3 Personal"
+  },
+  "device.wifi.subtitle": {
+    "defaultMessage": "The networks saved on the device, from its latest list. Android never shows saved passwords to apps."
+  },
+  "device.wifi.table": {
+    "defaultMessage": "Saved Wi-Fi networks"
+  },
+  "device.wifi.title": {
+    "defaultMessage": "Saved Wi-Fi networks"
+  },
+  "device.wifi.tooOld": {
+    "defaultMessage": "Listing saved networks needs agent {version} or later on the device."
   },
   "devices.bulk.blocked.configuration": {
     "defaultMessage": "Pick a configuration."

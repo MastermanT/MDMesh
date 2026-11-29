@@ -73,6 +73,7 @@ import {
 import { DeviceKioskBackground } from './configurations/KioskBackground';
 import { ActivityTab, LocationTab, TelemetryTab } from './DeviceDetailTabs';
 import { AppsTab, useAppScan } from './DeviceDetailApps';
+import { useWifiList, WifiTab } from './DeviceDetailWifi';
 import { ConfiguredKioskDialog, DeviceKioskDialog } from './DeviceKioskDialog';
 import { CORE_ACTION_ACCESS } from '../ext/core/access';
 import { withCoreParts } from '../ext/core/device';
@@ -790,6 +791,7 @@ export function DeviceDetailPage() {
   );
 
   const appScan = useAppScan(number, history, queue);
+  const wifiList = useWifiList(number, history, queue);
 
   function openKiosk() {
     setKioskSeq((n) => n + 1);
@@ -1166,6 +1168,9 @@ export function DeviceDetailPage() {
             scan={canEdit && !wiped ? appScan : undefined}
             library={library}
           />
+        ),
+        wifi: (
+          <WifiTab history={history} loaded={historyLoaded} read={canEdit && !wiped ? wifiList : undefined} agentVersion={ds?.agentVersion} />
         ),
         activity: (
           <ActivityTab events={events} eventsLoaded={eventsLoaded} commands={history} commandsLoaded={historyLoaded} now={now} />
