@@ -51,10 +51,17 @@ object DeviceAction {
     const val KIOSK_CLEAR_PIN_LOCKOUT = "kiosk.clearPinLockout"
     const val KIOSK_CLEAR_PIN_LOCKOUT_KEY = "kioskClearPinLockout"
 
+    /**
+     * List the device's saved Wi-Fi networks (protocol 1.13). No payload; the result detail is a [WifiNetworksResult].
+     * Advertised as device key [WIFI_NETWORKS_KEY], so the server holds it for agents before 0.7.0.
+     */
+    const val WIFI_LIST = "wifi.list"
+    const val WIFI_NETWORKS_KEY = "wifiNetworks"
+
     /** Keys (after the `device.` prefix) advertised in `capabilities.device`. */
     val ADVERTISED_KEYS: List<String> = listOf(
         "lock", "reboot", "lockscreenMessage", "alert", "ring", "ringStop",
         "passcodeReset", "wipe", "powerMode", "locationMode", "configApply", LOCATION_OFF_KEY,
-        KIOSK_CLEAR_PIN_LOCKOUT_KEY,
+        KIOSK_CLEAR_PIN_LOCKOUT_KEY, WIFI_NETWORKS_KEY,
     )
 }

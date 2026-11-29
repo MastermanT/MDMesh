@@ -458,6 +458,14 @@
   flex: 1 1 220px;
 }
 
+/* ---- wifi tab: a network's name with its Connected / Hidden badges ---- */
+.v2 .v2-device-wifi__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* ---- telemetry tab: a bento of fact cards on the page grid (DeviceDetailTabs telemetryLayout) ---- */
 .v2 .v2-device-tele {
   display: flex;
