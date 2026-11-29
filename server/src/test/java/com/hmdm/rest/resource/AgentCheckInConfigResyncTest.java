@@ -384,12 +384,19 @@ public class AgentCheckInConfigResyncTest {
 
     /** One agent check-in; the agent acks every command it receives as done on the following check-in. */
     private List<com.hmdm.rest.json.agent.AgentCommand> checkIn(String agentVersion, String appliedRevision) throws Exception {
+        return checkIn(agentVersion, appliedRevision, agentCaps, null);
+    }
+
+    /** As {@link #checkIn(String, String)}, advertising {@code caps} and reporting connectivity {@code powerMode}. */
+    private List<com.hmdm.rest.json.agent.AgentCommand> checkIn(String agentVersion, String appliedRevision, String caps,
+                                                                 String powerMode) throws Exception {
         AgentCheckInRequest req = new AgentCheckInRequest();
         req.setDeviceId(NUMBER);
-        req.setCapabilities(new AgentCapabilities(new ObjectMapper().readTree(agentCaps)));
+        req.setCapabilities(new AgentCapabilities(new ObjectMapper().readTree(caps)));
         AgentDeviceState s = new AgentDeviceState();
         s.setAgentVersion(agentVersion);
         s.setAppliedConfigRevision(appliedRevision);
+        s.setPowerMode(powerMode);
         req.setState(s);
         req.setResults(new ArrayList<>(outbox));
         outbox.clear();
@@ -840,6 +847,36 @@ public class AgentCheckInConfigResyncTest {
         unsecureDAO.configuration = null;
         checkInWithLocation(CAPS);
         assertEquals(1, commandDAO.locations.size());
+    }
+
+    @Test
+    public void a_lost_device_keeps_its_location_even_when_its_configuration_says_do_not_track() throws Exception {
+        unsecureDAO.configuration.setRequestUpdates(com.hmdm.persistence.domain.RequestUpdatesType.DONOTTRACK);
+        unsecureDAO.device.setLostAt(1L);
+        checkInWithLocation(CAPS);
+        assertEquals(1, commandDAO.locations.size());
+        assertEquals(true, commandDAO.getState(NUMBER).getTelemetry().contains("\"location\""));
+    }
+
+    @Test
+    public void a_lost_device_back_on_battery_saver_is_sent_lost_mode_again_not_at_every_check_in() throws Exception {
+        String lostCaps = "{\"device\":[\"configApply\",\"powerMode\",\"locationMode\"],\"policy\":[\"safeBoot\"],"
+                + "\"appManagement\":[\"runtimePermissions\"]}";
+        assertEquals(1, checkIn("0.3.5", null, lostCaps, "alwaysOn").size());
+        assertEquals(0, checkIn("0.3.5", revision, lostCaps, "alwaysOn").size());
+        unsecureDAO.device.setLostAt(1L);
+        assertEquals("still always-on", 0, checkIn("0.3.5", revision, lostCaps, "alwaysOn").size());
+        assertEquals("an agent without device.powerMode", 0, checkIn("0.3.5", revision, CAPS, "adaptive").size());
+
+        // Restarted: the agent applied its configuration's connectivity and location again.
+        List<com.hmdm.rest.json.agent.AgentCommand> got = checkIn("0.3.5", revision, lostCaps, "adaptive");
+        assertEquals(2, got.size());
+        assertEquals("device.powerMode", got.get(0).getType());
+        assertEquals("alwaysOn", got.get(0).getPayload().path("mode").asText());
+        assertEquals("device.locationMode", got.get(1).getType());
+        assertEquals("active", got.get(1).getPayload().path("mode").asText());
+        assertEquals("acked, and it still says battery-saver: not again so soon", 0,
+                checkIn("0.3.5", revision, lostCaps, "adaptive").size());
     }
 
     /** An admin action queued from the console, not yet delivered. */

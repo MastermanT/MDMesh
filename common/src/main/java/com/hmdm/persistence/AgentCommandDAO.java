@@ -301,6 +301,16 @@ public class AgentCommandDAO {
         return deviceMapper.clearWipedBefore(deviceNumber, cutoff) > 0;
     }
 
+    /** Mark the device lost (the console's "Lost") at {@code at}, by the user whose login is {@code by}. */
+    public void markLost(String deviceNumber, long at, String by) {
+        deviceMapper.markLost(deviceNumber, at, by);
+    }
+
+    /** Unmark a lost device (Mark as found). */
+    public void clearLost(String deviceNumber) {
+        deviceMapper.clearLost(deviceNumber);
+    }
+
     /** Persist the reported Android version into infojson so the device list can show it. */
     public void updateAndroidVersion(String deviceNumber, String androidVersion) {
         deviceMapper.updateAndroidVersion(deviceNumber, androidVersion);

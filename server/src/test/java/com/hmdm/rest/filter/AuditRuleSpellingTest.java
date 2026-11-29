@@ -98,6 +98,8 @@ public class AuditRuleSpellingTest {
         sample(ResourceAuditInfo.BULK_DEVICE_COMMAND, "POST", "/rest/private/agent/v1/bulk/commands");
         sample(ResourceAuditInfo.SYNC_DEVICE_APPS, "POST", "/rest/private/agent/v1/devices/h0001/syncApps");
         sample(ResourceAuditInfo.RETRY_DEVICE_CONFIG, "POST", "/rest/private/agent/v1/devices/h0001/retryConfig");
+        sample(ResourceAuditInfo.MARK_DEVICE_LOST, "POST", "/rest/private/agent/v1/devices/h0001/lost");
+        sample(ResourceAuditInfo.MARK_DEVICE_FOUND, "POST", "/rest/private/agent/v1/devices/h0001/found");
         sample(ResourceAuditInfo.MINT_ENROLL_TOKEN, "POST", "/rest/private/agent/v1/token");
         sample(ResourceAuditInfo.REVOKE_ENROLL_TOKENS, "POST", "/rest/private/agent/v1/token/revoke-all");
         sample(ResourceAuditInfo.START_AGENT_ROLLOUT, "POST", "/rest/private/agent/v1/rollout");

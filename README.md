@@ -95,6 +95,10 @@ MDMesh fits when all of these hold:
 - **Remote actions:** send an alert or a lock-screen message, ring, lock, reboot, enter or exit kiosk mode, reset the
   passcode or factory-reset a device. Passcode reset and factory reset ask you to confirm. An alert that can't show,
   because notifications are off on the device, is reported as failed.
+- **Lost mode:** one confirmation locks a lost device, shows your message on its lock screen, keeps it connected and
+  locating, and can ring it. The server keeps its locations even when its configuration says Do not track. The device
+  shows as **Lost** until you mark it found, which puts it back on its configuration; Wipe stays a separate step
+  ([details](docs/CONFIGURATIONS.md#lost-mode)).
 - **Connectivity:** by default the agent keeps its live connection only while the screen is on or the device is
   charging. A configuration can set it to Always-on, so commands reach a locked device right away.
 - **Location:** a configuration sets whether devices report their last known location, a fresh GPS fix or nothing.

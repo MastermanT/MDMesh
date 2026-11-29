@@ -134,6 +134,14 @@ public interface AgentDeviceMapper {
     @Update({"UPDATE devices SET wipedAt = NULL WHERE number = #{deviceNumber} AND wipedAt < #{cutoff}"})
     int clearWipedBefore(@Param("deviceNumber") String deviceNumber, @Param("cutoff") long cutoff);
 
+    /** The console's "Lost": when and by whom the device was marked lost (Lost mode). */
+    @Update({"UPDATE devices SET lostAt = #{ts}, lostBy = #{by} WHERE number = #{deviceNumber}"})
+    void markLost(@Param("deviceNumber") String deviceNumber, @Param("ts") long ts, @Param("by") String by);
+
+    /** Clears "Lost" (Mark as found). */
+    @Update({"UPDATE devices SET lostAt = NULL, lostBy = NULL WHERE number = #{deviceNumber}"})
+    void clearLost(@Param("deviceNumber") String deviceNumber);
+
     @Update({"UPDATE devices SET hardwareid = #{hardwareId} WHERE number = #{deviceNumber}"})
     void updateHardwareId(@Param("deviceNumber") String deviceNumber,
                           @Param("hardwareId") String hardwareId);

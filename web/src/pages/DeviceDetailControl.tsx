@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useIntl } from 'react-intl';
 import { Link } from 'react-router';
 import { defineMessages, useIntl, type IntlShape, type MessageTag, type NoMessageValues } from 'react-intl';
 import {
@@ -29,6 +30,7 @@ import {
   IconFactoryReset,
   IconHistory,
   IconKey,
+  IconPin,
   IconPower,
   IconRing,
   IconScreenMessage,
@@ -54,6 +56,7 @@ import { commandBy, commandDetail, commandName, commandTime, type CommandBy } fr
 import { parseOutcomes } from '../api/configSync';
 import { fmtDateTime } from '../ui/format';
 import { versionAtLeast } from '../data/kiosk';
+import { lostMessages } from './DeviceLost';
 
 export const TEMPLATE: Record<string, CommandTemplateExt> = Object.fromEntries(ACTION_TEMPLATES.map((t) => [t.key, t]));
 
@@ -496,6 +499,7 @@ export function RemoteActions({
   doNotTrack,
   agentVersion,
   settling = false,
+  onMarkLost,
 }: {
   busy: boolean;
   onAction: ActionRunner;
@@ -518,7 +522,10 @@ export function RemoteActions({
   agentVersion?: string | null;
   /** The device's first state report is still on its way: the actions that depend on it show placeholders. */
   settling?: boolean;
+  /** Opens the Mark as lost dialog; absent while the device is marked lost. */
+  onMarkLost?: () => void;
 }) {
+  const intl = useIntl();
   const titleId = useId();
   // Unknown (not reported yet) stays available: the server holds the command from an agent that can't run it.
   const lockoutTooOld = versionAtLeast(agentVersion, CLEAR_PIN_LOCKOUT_AGENT) === false;
@@ -585,7 +592,24 @@ export function RemoteActions({
         ]}
       />
       {/* Lock is the page header's quick action, so it isn't repeated here. */}
-      <ActionRow title="Device" sub="Interrupts the user" busy={busy} tiles={[tile('reboot', 'Reboot', <IconPower />)]}
+      <ActionRow
+        title="Device"
+        sub="Interrupts the user"
+        busy={busy}
+        tiles={[
+          tile('reboot', 'Reboot', <IconPower />),
+          ...(onMarkLost
+            ? [
+                {
+                  key: 'mark-lost',
+                  label: intl.formatMessage(lostMessages.markLost),
+                  icon: <IconPin />,
+                  tip: intl.formatMessage(lostMessages.markLostTip),
+                  run: onMarkLost,
+                },
+              ]
+            : []),
+        ]}
       />
       <div className="v2-device-actions__row" role="group" aria-labelledby={`${titleId}-pw`}>
         <ActionHead id={`${titleId}-pw`} title="Power use" sub="How often it reports" />

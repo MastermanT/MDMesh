@@ -3467,4 +3467,12 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="26.11.29-devices-lost" author="MastermanT" context="common">
+        <comment>Columns,new: devices#lostAt, epoch millis: when a console user marked the device lost (Lost mode), and
+            devices#lostBy, that user's login. While lostAt is set, the server stores the locations the device reports
+            even when its configuration says Do not track. NULL = not lost; existing devices stay NULL.</comment>
+        <sql>ALTER TABLE devices ADD COLUMN lostAt BIGINT; ALTER TABLE devices ADD COLUMN lostBy VARCHAR(100);</sql>
+        <rollback>ALTER TABLE devices DROP COLUMN lostBy; ALTER TABLE devices DROP COLUMN lostAt;</rollback>
+    </changeSet>
+
 </databaseChangeLog>

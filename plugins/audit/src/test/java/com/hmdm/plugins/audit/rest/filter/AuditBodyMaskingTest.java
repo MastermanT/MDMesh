@@ -74,6 +74,8 @@ public class AuditBodyMaskingTest {
         route(ResourceAuditInfo.BULK_DEVICE_COMMAND, "POST", "/rest/private/agent/v1/bulk/commands");
         route(ResourceAuditInfo.SYNC_DEVICE_APPS, "POST", "/rest/private/agent/v1/devices/h0001/syncApps");
         route(ResourceAuditInfo.RETRY_DEVICE_CONFIG, "POST", "/rest/private/agent/v1/devices/h0001/retryConfig");
+        route(ResourceAuditInfo.MARK_DEVICE_LOST, "POST", "/rest/private/agent/v1/devices/h0001/lost");
+        route(ResourceAuditInfo.MARK_DEVICE_FOUND, "POST", "/rest/private/agent/v1/devices/h0001/found");
         route(ResourceAuditInfo.MINT_ENROLL_TOKEN, "POST", "/rest/private/agent/v1/token");
         route(ResourceAuditInfo.START_AGENT_ROLLOUT, "POST", "/rest/private/agent/v1/rollout");
         route(ResourceAuditInfo.PROMOTE_AGENT_ROLLOUT, "POST", "/rest/private/agent/v1/rollout/3/promote");

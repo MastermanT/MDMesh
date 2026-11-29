@@ -87,6 +87,21 @@ device connects only while its screen is on or it's charging. The rest of the ti
 its next check-in, usually within 10 minutes, and Sync now says so. Set Always-on here for devices that must take
 commands at once.
 
+#### Lost mode
+
+A device marked lost (**Mark as lost** on its page, under **Control → Remote actions**) is the exception to these two
+settings: it is switched to Always-on and Accurate location, and the server keeps the locations it reports even when
+its configuration says Do not track. Marking it lost also locks it and shows your lock-screen message, and can ring
+it. Each step is sent only if the device's agent supports it. **Mark as found**, on the banner of its page, clears the
+message and sends the configuration's Connectivity (Battery-saver when not managed) and Location reporting again.
+**Wipe** on that banner opens the usual factory reset confirmation. Both actions are in the audit log, with who did
+them.
+
+The agent applies its configuration's connectivity and location again after a restart or a configuration change. When
+a lost device then reports another connectivity, the server sends Always-on and Accurate location again with its next
+check-in, at most every 10 minutes. The agent doesn't report its location mode, so a change of location alone isn't
+noticed. A wiped device shows as wiped, not lost.
+
 ### Enrollment
 
 **Setup Wi-Fi name (SSID)**, **Setup Wi-Fi password** and **Setup Wi-Fi security** are not sent to devices. The
