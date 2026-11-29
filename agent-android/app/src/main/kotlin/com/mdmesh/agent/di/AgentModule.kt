@@ -56,6 +56,9 @@ import com.mdmesh.core.sync.HardwareIdSource
 import com.mdmesh.core.sync.LastCheckIn
 import com.mdmesh.core.sync.PendingResults
 import com.mdmesh.core.sync.SharedPrefsLastCheckIn
+import com.mdmesh.core.watchdog.DeviceWatchdogActions
+import com.mdmesh.core.watchdog.SharedPrefsWatchdogState
+import com.mdmesh.core.watchdog.UnattendedWatchdog
 import com.mdmesh.core.sync.WipeHoldExpiryWorker
 import com.mdmesh.core.install.InstallManager
 import com.mdmesh.core.state.DeviceStateCollector
@@ -504,6 +507,16 @@ object AgentModule {
     @Provides
     @Singleton
     fun provideLastCheckIn(@ApplicationContext context: Context): LastCheckIn = SharedPrefsLastCheckIn(context)
+
+    @Provides
+    @Singleton
+    fun provideUnattendedWatchdog(
+        @ApplicationContext context: Context,
+        handle: DpmHandle,
+        events: EventSink,
+    ): UnattendedWatchdog = UnattendedWatchdog(
+        SharedPrefsWatchdogState(context), DeviceWatchdogActions(AndroidWifiRadio.from(context), handle), events,
+    )
 
     @Provides
     @Singleton

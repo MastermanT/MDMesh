@@ -4,6 +4,7 @@ import com.mdmesh.policy.PolicyOutcome
 import com.mdmesh.proto.ConfigApplyPayload
 import com.mdmesh.proto.ConfigConnectivity
 import com.mdmesh.proto.ConfigLocation
+import com.mdmesh.proto.ConfigWatchdog
 import com.mdmesh.proto.DeviceAction
 
 /**
@@ -33,6 +34,17 @@ class ConnectivitySection(private val setPowerMode: (String) -> Unit) :
         runCatching { setPowerMode(value.mode); PolicyOutcome.Applied }
             .getOrElse { PolicyOutcome.Failed(it.message ?: "connectivity mode") }
     }
+}
+
+/**
+ * The unattended watchdog (1.13). Nothing to set: `UnattendedWatchdog` reads the setting from the delivered document.
+ * Absent = off. A setting it can't use (0 hours or fewer) is unsupported.
+ */
+object WatchdogSection : ValueSection<ConfigWatchdog>("watchdog") {
+    override fun desired(doc: ConfigApplyPayload): ConfigWatchdog? = doc.watchdog
+
+    override fun set(value: ConfigWatchdog): PolicyOutcome =
+        if (value.rebootAfterHours > 0) PolicyOutcome.Applied else PolicyOutcome.Unsupported
 }
 
 private val POWER_MODES = setOf(DeviceAction.POWER_ADAPTIVE, DeviceAction.POWER_ALWAYS_ON)

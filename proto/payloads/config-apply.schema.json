@@ -13,6 +13,11 @@
       "properties": { "wifi": {"type":"boolean", "description":"false = lock Wi-Fi settings (not the radio)"}, "wifiRadio": {"type":"boolean", "description":"1.4: false = radio off, true = radio on"}, "locationServices": {"type":"boolean", "description":"1.6: Android 11+ Device Owner, false = Location services off, true = on; locked while managed"}, "bluetooth": {"type":"boolean"}, "camera": {"type":"boolean", "description":"false = disable all camera access"}, "usbStorage": {"type":"boolean"}, "screenshots": {"type":"boolean"}, "factoryReset": {"type":"boolean"}, "safeBoot": {"type":"boolean"} },
       "description": "Only keys the configuration manages are present. true = allowed/enabled."
     },
+    "watchdog": {
+      "type": "object",
+      "properties": { "rebootAfterHours": { "type": "integer", "minimum": 1, "maximum": 168 } },
+      "description": "1.13: present = restart Wi-Fi, then reboot, after rebootAfterHours without reaching the server; absent = off."
+    },
     "kiosk": {
       "type": "object", "additionalProperties": true,
       "description": "Present => ensure kiosk with this KioskApplyPayload. Absent = the configuration does not assert kiosk; the agent exits only if the previously applied configuration document had kiosk.",

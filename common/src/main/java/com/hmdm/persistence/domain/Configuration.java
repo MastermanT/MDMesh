@@ -141,6 +141,8 @@ public class Configuration implements CustomerData, Serializable {
     private String locationServicesAction;
     @ApiModelProperty("Agent connectivity: null = not managed, adaptive = battery-saver, alwaysOn = always connected (connectivity.mode)")
     private String connectivityMode;
+    @ApiModelProperty("Unattended watchdog: null = off, else the hours without the server after which the agent restarts Wi-Fi, then reboots (watchdog.rebootAfterHours)")
+    private Integer watchdogHours;
     @ApiModelProperty("Server plugins' and console extensions' data, by namespace (an extension id, or <id>.<name>), each "
             + "a JSON object (com.hmdm.extension.ConfigurationExtensions). A save without it, or with null, keeps what is "
             + "stored; with it, replaces it whole. Only one configuration's GET returns it: the lists leave it out")
@@ -1057,6 +1059,14 @@ public class Configuration implements CustomerData, Serializable {
         this.connectivityMode = connectivityMode;
     }
 
+    public Integer getWatchdogHours() {
+        return watchdogHours;
+    }
+
+    public void setWatchdogHours(Integer watchdogHours) {
+        this.watchdogHours = watchdogHours;
+    }
+
     public ObjectNode getExtensions() {
         return extensions;
     }
@@ -1163,6 +1173,7 @@ public class Configuration implements CustomerData, Serializable {
         copy.setWifiRadio(getWifiRadio());
         copy.setLocationServices(getLocationServices());
         copy.setConnectivityMode(getConnectivityMode());
+        copy.setWatchdogHours(getWatchdogHours());
         copy.setExtensions(getExtensions() == null ? null : getExtensions().deepCopy());
 
         return copy;

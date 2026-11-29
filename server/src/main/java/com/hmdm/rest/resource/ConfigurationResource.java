@@ -224,7 +224,8 @@ public class ConfigurationResource {
                     "the plugins' validators on the namespaces the save changes: " +
                     "a refusal is an ERROR whose message is the first problem's key and whose data lists them all. " +
                     "applicationUsageParameters are upserted and never removed. " +
-                    "A connectivityMode other than adaptive, alwaysOn or null is refused with HTTP 400. " +
+                    "A connectivityMode other than adaptive, alwaysOn or null is refused with HTTP 400, " +
+                    "and so is a watchdogHours other than 1 to 168 or null. " +
                     "Kiosk background image: backgroundImageAction is keep (the default), replace or remove. replace " +
                     "takes backgroundImageFileId, an uploaded file (PNG, JPEG or WebP, at most 10 MB and 16 megapixels), " +
                     "and the server sets backgroundImageUrl and backgroundImageSha256 from it; remove clears all three. " +
@@ -257,6 +258,10 @@ public class ConfigurationResource {
                 && DesiredConfigBuilder.connectivityMode(configuration.getConnectivityMode()) == null) {
             // An unknown mode would be stored and sent as not managed; a long one used to fail with a 500.
             throw badRequest("connectivityMode must be adaptive, alwaysOn or null");
+        }
+        if (configuration.getWatchdogHours() != null
+                && !DesiredConfigBuilder.isWatchdogHours(configuration.getWatchdogHours())) {
+            throw badRequest("watchdogHours must be 1 to " + DesiredConfigBuilder.WATCHDOG_MAX_HOURS + " or null");
         }
         validateName(configuration);
         validateManagedAppPermissions(configuration);

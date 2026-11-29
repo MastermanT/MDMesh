@@ -58,7 +58,7 @@ Most of these settings have three states:
 
 | Section | Settings |
 |---------|----------|
-| Network | **Wi-Fi settings**, **Wi-Fi radio** (agent 0.3.4), **Location services** (agent 0.5.0, Android 11 or later), **Bluetooth**, **Location reporting**, **Connectivity** (agent 0.4.0) |
+| Network | **Wi-Fi settings**, **Wi-Fi radio** (agent 0.3.4), **Location services** (agent 0.5.0, Android 11 or later), **Bluetooth**, **Location reporting**, **Connectivity** (agent 0.4.0), **Unattended watchdog** (agent 0.7.0) |
 | Security | **Camera**, **USB storage**, **Screenshots**, **Factory reset**, **Safe Mode** |
 
 **Not managed doesn't undo a block.** Switching a setting from Block to Not managed leaves the device as it is,
@@ -69,6 +69,13 @@ blocked included. To lift a block, set the setting to **Allow**. The exceptions:
 - **Bluetooth** and **USB storage** (agent 0.7.0 or later): Not managed lifts an MDMesh block.
 - **Safe Mode** (agent 0.3.7 or later): Not managed blocks Safe Mode on a configuration with kiosk on and on any
   device in kiosk, and otherwise allows it, lifting an earlier block.
+
+**Unattended watchdog** (agent 0.7.0 or later), for devices nobody is standing next to (signage players, kiosks):
+after the chosen time without reaching the server, the agent turns Wi-Fi off and on again, if Wi-Fi is on. If the
+device still hasn't reached the server 30 minutes later, it reboots, at most once every 24 hours, so a long server
+outage costs one reboot a day. The time counts again after each reboot. Each step shows as a **Watchdog** event in the
+device's activity once it is back. — turns the watchdog off. It is not meant for phones people carry: one that is
+out of coverage for a few hours would restart Wi-Fi and reboot. A reboot is never done during a call.
 
 **Factory reset in kiosk** (agent 0.6.0 or later): a device in kiosk can't be factory reset from its settings,
 whatever this setting says. **Allow** takes effect when kiosk ends ([Kiosk mode](KIOSK.md#while-a-device-is-in-kiosk)).

@@ -3380,4 +3380,12 @@
         <rollback>ALTER TABLE device_state DROP COLUMN telemetryAt;</rollback>
     </changeSet>
 
+    <changeSet id="26.11.29-configurations-watchdogHours" author="MastermanT" context="common">
+        <comment>Column,new: configurations#watchdogHours. NULL = the unattended watchdog is off; 1 to 168 = the hours
+            without the server after which the agent restarts Wi-Fi, then reboots, sent as watchdog.rebootAfterHours.
+            No DEFAULT keeps existing configurations as they are.</comment>
+        <sql>ALTER TABLE configurations ADD COLUMN watchdogHours INTEGER;</sql>
+        <rollback>ALTER TABLE configurations DROP COLUMN watchdogHours;</rollback>
+    </changeSet>
+
 </databaseChangeLog>

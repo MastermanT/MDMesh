@@ -362,6 +362,24 @@ public class DesiredConfigBuilderTest {
     }
 
     @Test
+    public void watchdog_is_sent_only_when_set_and_null_keeps_the_revision() {
+        DesiredConfig off = build(policiesConfig(), Collections.emptyList());
+        assertNull(off.getWatchdog());
+        assertFalse(DesiredConfigBuilder.canonicalJson(off).contains("watchdog"));
+
+        Configuration six = policiesConfig(); six.setWatchdogHours(6);
+        DesiredConfig d = build(six, Collections.emptyList());
+        assertEquals(Integer.valueOf(6), d.getWatchdog().getRebootAfterHours());
+        assertTrue(DesiredConfigBuilder.canonicalJson(d).contains("\"watchdog\":{\"rebootAfterHours\":6}"));
+        assertNotEquals(off.getRevision(), d.getRevision());
+
+        Configuration bad = policiesConfig(); bad.setWatchdogHours(0);
+        assertNull("out of range = off", build(bad, Collections.emptyList()).getWatchdog());
+        bad.setWatchdogHours(DesiredConfigBuilder.WATCHDOG_MAX_HOURS + 1);
+        assertNull(build(bad, Collections.emptyList()).getWatchdog());
+    }
+
+    @Test
     public void connectivity_is_sent_only_when_managed_and_null_keeps_the_revision() {
         // Existing configurations upgrade with a NULL column (protocol 1.5): no section, and no revision moves.
         DesiredConfig unmanaged = build(policiesConfig(), Collections.emptyList());

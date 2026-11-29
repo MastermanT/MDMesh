@@ -17,6 +17,8 @@ Upgrading
   block (it needs minisign) that runs it only when it matches the signed release manifest. From source,
   `./setup.sh --update` stops until you have ([UPGRADING.md](docs/UPGRADING.md#postgresql-18)).
 - Updates no longer choose a configuration for new devices or turn on creating new devices. Only a new install does.
+- The database adds one column (`configurations.watchdogHours`) on start. The watchdog is off on existing
+  configurations.
 
 New
 - Switching Bluetooth or USB storage from Block to Not managed now lifts the block on agent 0.7.0. On older agents,
@@ -26,6 +28,10 @@ New
   settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
   recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
   only.
+- Configurations can turn on an **Unattended watchdog** (Network), for devices nobody is standing next to, such as
+  signage players: after 2 to 24 hours without reaching the server the agent restarts Wi-Fi, and 30 minutes later, still
+  without the server, reboots the device, at most once a day. Each step shows in the device's activity. Needs agent
+  0.7.0.
 
 Fixes
 - Uploading a bundletool `.apks` that has `splits/` next to `standalones/` or `instant/` no longer installs those APKs
@@ -114,6 +120,7 @@ Under the hood
 - Agent: location, connectivity and app permission rules in a configuration are applied by one shared mechanism.
   An app permission the configuration dropped stops counting for the kiosk guard as soon as it is released, even
   when another rule in the same configuration failed.
+- Agent protocol 1.13: the `watchdog` section of config.apply and the `watchdog` event (additive).
 
 ## v0.6.3 — 2026-12-07
 

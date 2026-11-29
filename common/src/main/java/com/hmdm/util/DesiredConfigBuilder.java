@@ -8,6 +8,7 @@ import com.hmdm.persistence.domain.Configuration;
 import com.hmdm.persistence.domain.RequestUpdatesType;
 import com.hmdm.rest.json.agent.DesiredConfig;
 import com.hmdm.rest.json.agent.DesiredConnectivity;
+import com.hmdm.rest.json.agent.DesiredWatchdog;
 import com.hmdm.rest.json.agent.DesiredKiosk;
 import com.hmdm.rest.json.agent.DesiredKioskBackgroundImage;
 import com.hmdm.rest.json.agent.DesiredKioskFeatures;
@@ -82,6 +83,11 @@ public final class DesiredConfigBuilder {
             c.setMode(connectivity);
             d.setConnectivity(c);
         }
+        if (isWatchdogHours(cfg.getWatchdogHours())) {
+            DesiredWatchdog w = new DesiredWatchdog();
+            w.setRebootAfterHours(cfg.getWatchdogHours());
+            d.setWatchdog(w);
+        }
         d.setAppPermissions(appPermissions(cfg, appList));
         // Last, once core's sections are built from cfg, so a contributor can't change them.
         contribute(policies, cfg, Collections.unmodifiableList(appList), contributors);
@@ -117,6 +123,14 @@ public final class DesiredConfigBuilder {
     public static String connectivityMode(String mode) {
         if (CONNECTIVITY_ADAPTIVE.equals(mode) || CONNECTIVITY_ALWAYS_ON.equals(mode)) return mode;
         return null;
+    }
+
+    /** The longest unattended watchdog setting, a week: a longer one would never act on a device that matters. */
+    public static final int WATCHDOG_MAX_HOURS = 168;
+
+    /** A watchdog setting the agent acts on (1 to {@link #WATCHDOG_MAX_HOURS}); null and anything else is off. */
+    public static boolean isWatchdogHours(Integer hours) {
+        return hours != null && hours >= 1 && hours <= WATCHDOG_MAX_HOURS;
     }
 
     /**

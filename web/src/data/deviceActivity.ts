@@ -108,6 +108,7 @@ export const EVENT_LABELS: Record<string, string> = {
   storageRecovered: 'Storage recovered',
   configReapplyFailed: 'Config re-apply failed',
   eventsDropped: 'Events dropped',
+  watchdog: 'Watchdog',
 };
 
 /** The same events as a verb phrase after the device name ("KIOSK-FRONT booted"), the v0.3 console's Dashboard wording. */
@@ -127,6 +128,7 @@ export const EVENT_VERBS: Record<string, string> = {
   storageRecovered: 'recovered damaged storage',
   configReapplyFailed: 'failed to re-apply its configuration',
   eventsDropped: 'dropped events it could not send',
+  watchdog: 'was healed by the watchdog',
 };
 
 /** A commandResult event's detail is "<commandId>:<status>" (agent CheckInCoordinator); null for anything else. */

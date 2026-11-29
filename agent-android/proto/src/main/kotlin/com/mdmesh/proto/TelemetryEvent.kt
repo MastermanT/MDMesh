@@ -33,4 +33,7 @@ object EventType {
 
     /** The buffer was full, so older events were dropped; the detail starts with how many. */
     const val EVENTS_DROPPED = "eventsDropped"
+
+    /** The unattended watchdog restarted Wi-Fi or rebooted the device (1.13); the detail says which and why. */
+    const val WATCHDOG = "watchdog"
 }

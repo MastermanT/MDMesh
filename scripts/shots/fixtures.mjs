@@ -268,7 +268,7 @@ export function configurationsFixtures(fx) {
     desktopHeader: 'NO_HEADER', defaultFilePath: '/', systemUpdateType: 0, useDefaultDesignSettings: true,
     kioskMode: false, password: '', defaultKioskPin: false, iconSize: 'SMALL', requestUpdates: 'DONOTTRACK',
     wifi: null, wifiRadio: null, bluetooth: null, camera: null, usbStorage: null, disableScreenshots: null,
-    disableFactoryReset: null, disableSafeBoot: null, mainAppId: null, baseUrl: 'https://mdm.acme.example',
+    disableFactoryReset: null, disableSafeBoot: null, watchdogHours: null, mainAppId: null, baseUrl: 'https://mdm.acme.example',
   };
   const seed = (description) => ({ description, mainAppId: null, eventReceivingComponent: 'com.hmdm.launcher.AdminReceiver' });
   const full = {

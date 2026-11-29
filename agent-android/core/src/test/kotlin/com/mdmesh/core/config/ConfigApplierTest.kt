@@ -27,6 +27,7 @@ import com.mdmesh.policy.wifi.WifiRadio
 import com.mdmesh.policy.wifi.WifiRadioPolicy
 import com.mdmesh.proto.ConfigApplyPayload
 import com.mdmesh.proto.ConfigConnectivity
+import com.mdmesh.proto.ConfigWatchdog
 import com.mdmesh.proto.ConfigLocation
 import com.mdmesh.proto.ConfigAppPermissions
 import com.mdmesh.proto.ConfigOutcome
@@ -738,6 +739,18 @@ class ConfigApplierTest {
         assertFalse("not managed -> no connectivity key", unmanaged.outcomes.containsKey("connectivity"))
         assertEquals("not managed -> the device keeps its mode", listOf("alwaysOn"), modes)
         assertEquals("c2", store.revision())
+    }
+
+    @Test fun `a watchdog section is reported applied and saved with the document`() = runTest {
+        val store = InMemoryConfigStateStore()
+        val applier = ConfigApplier(fixedToggles(), kiosk(FakeController()), {}, store, setPowerMode = {})
+        val r = applier.apply(ConfigApplyPayload(revision = "w1", watchdog = ConfigWatchdog(rebootAfterHours = 6)))
+        assertEquals(mapOf("watchdog" to ConfigOutcome.APPLIED), r.outcomes)
+        assertEquals(6, store.load()?.watchdog?.rebootAfterHours)
+        val bad = applier.apply(ConfigApplyPayload(revision = "w2", watchdog = ConfigWatchdog(rebootAfterHours = 0)))
+        assertEquals(ConfigOutcome.UNSUPPORTED, bad.outcomes["watchdog"])
+        val off = applier.apply(ConfigApplyPayload(revision = "w3"))
+        assertFalse("off -> nothing to lift, no watchdog key", off.outcomes.containsKey("watchdog"))
     }
 
     @Test fun `a connectivity mode that can't be set fails and the document is not saved`() = runTest {
