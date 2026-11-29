@@ -1,9 +1,31 @@
 // Lost mode (#268): the red Lost badge, the device page's banner, and the dialog that marks a device lost. The server
 // does the steps (AgentAdminResource.markLost / markFound); these only ask and show.
 import { useId, useState, type ReactNode } from 'react';
-import { defineMessage, defineMessages, FormattedMessage, useIntl, type PrimitiveType } from 'react-intl';
+import {
+  defineMessage,
+  defineMessages,
+  FormattedMessage,
+  useIntl,
+  type MessageDescriptor,
+  type PrimitiveType,
+} from 'react-intl';
+import { revealLostPin, type LostPinChoice } from '../api/commands';
 import type { DeviceView } from '../api/devices';
-import { Badge, Button, Callout, Checkbox, Field, IconFactoryReset, IconPin, Modal, Textarea } from '../ui';
+import {
+  Badge,
+  Button,
+  Callout,
+  Checkbox,
+  Field,
+  IconEye,
+  IconEyeOff,
+  IconFactoryReset,
+  IconKey,
+  IconPin,
+  Modal,
+  Segmented,
+  Textarea,
+} from '../ui';
 import { fmtDateTime } from '../ui/format';
 import { isoTime } from './deviceDetailFormat';
 
@@ -18,7 +40,7 @@ export const lostMessages = defineMessages({
   dialogDescription: {
     id: 'devices.lost.dialogDescription',
     defaultMessage:
-      'Locks the device, shows your message on its lock screen, and switches it to Always-on and Accurate location. Its location is kept even if its configuration says Do not track. Mark as found undoes this.',
+      'Sets a new 6-digit screen-lock PIN, which replaces the device’s own screen lock, locks the device, shows your message on its lock screen, and switches it to Always-on and Accurate location. Its location is kept even if its configuration says Do not track. You can reveal the PIN on the device’s page. Mark as found undoes this.',
   },
   message: { id: 'devices.lost.message', defaultMessage: 'Lock-screen message' },
   defaultText: {
@@ -43,6 +65,36 @@ export const lostMessages = defineMessages({
   markFailed: { id: 'devices.lost.markFailed', defaultMessage: 'Couldn’t mark as lost' },
   foundFailed: { id: 'devices.lost.foundFailed', defaultMessage: 'Couldn’t mark as found' },
   notLost: { id: 'devices.lost.notLost', defaultMessage: 'The device isn’t marked lost. Reload the page.' },
+  foundTitle: { id: 'devices.lost.foundTitle', defaultMessage: 'Mark as found?' },
+  foundDescription: {
+    id: 'devices.lost.foundDescription',
+    defaultMessage:
+      'Clears the lock-screen message and puts connectivity and location back to the configuration’s. Choose what happens to the screen-lock PIN Lost mode set.',
+  },
+  pinChoice: { id: 'devices.lost.pinChoice', defaultMessage: 'Screen-lock PIN' },
+  pinKeep: { id: 'devices.lost.pinKeep', defaultMessage: 'Keep', description: 'Mark as found: keep the Lost mode PIN' },
+  pinNew: { id: 'devices.lost.pinNew', defaultMessage: 'New PIN', description: 'Mark as found: set a new random PIN' },
+  pinRemove: { id: 'devices.lost.pinRemove', defaultMessage: 'Remove', description: 'Mark as found: remove the screen lock' },
+  pinKeepHelp: {
+    id: 'devices.lost.pinKeepHelp',
+    defaultMessage: 'The PIN stays on the device, and you can still reveal it here to give it to the user.',
+  },
+  pinNewHelp: {
+    id: 'devices.lost.pinNewHelp',
+    defaultMessage: 'The device gets a new random PIN, which you can reveal here. The old one stops working.',
+  },
+  pinRemoveHelp: {
+    id: 'devices.lost.pinRemoveHelp',
+    defaultMessage: 'The device has no screen lock afterwards, also if it had its own before it was lost.',
+  },
+  pinSetByLost: { id: 'devices.lost.pinSetByLost', defaultMessage: 'Lost mode set this device’s screen-lock PIN.' },
+  reveal: { id: 'devices.lost.reveal', defaultMessage: 'Reveal PIN' },
+  hide: { id: 'devices.lost.hide', defaultMessage: 'Hide PIN' },
+  pinLabel: { id: 'devices.lost.pinLabel', defaultMessage: 'Screen-lock PIN' },
+  pinDone: { id: 'devices.lost.pinDone', defaultMessage: 'The device has this PIN.' },
+  pinWaiting: { id: 'devices.lost.pinWaiting', defaultMessage: 'Waiting for the device to set it.' },
+  pinFailedNoDetail: { id: 'devices.lost.pinFailedNoDetail', defaultMessage: 'The device couldn’t set it.' },
+  revealFailed: { id: 'devices.lost.revealFailed', defaultMessage: 'Couldn’t reveal the PIN. Reload the page.' },
 });
 
 /** Messages with values, typed one by one (a PrimitiveType value also takes an element). */
@@ -53,6 +105,10 @@ export const lostValueMessages = {
     defaultMessage: 'Lost since {time}, marked by {user}.',
   }),
   bannerNoUser: defineMessage<{ time: PrimitiveType }>({ id: 'devices.lost.bannerNoUser', defaultMessage: 'Lost since {time}.' }),
+  pinFailed: defineMessage<{ detail: string }>({
+    id: 'devices.lost.pinFailed',
+    defaultMessage: 'The device couldn’t set it: {detail}',
+  }),
   queued: defineMessage<{ count: number }>({
     id: 'devices.lost.queued',
     defaultMessage:
@@ -78,12 +134,15 @@ export function LostBanner({
   busy,
   onFound,
   onWipe,
+  children,
 }: {
   device: Pick<DeviceView, 'lostAt' | 'lostBy'> & { lostAt: number };
   busy: boolean;
   /** Absent for a role that can't send commands. */
   onFound?: () => void;
   onWipe?: () => void;
+  /** The Lost mode PIN's reveal ({@link LostPin}), when there is one. */
+  children?: ReactNode;
 }) {
   const time = timeOf(device.lostAt);
   return (
@@ -96,6 +155,7 @@ export function LostBanner({
         )}{' '}
         <FormattedMessage {...lostMessages.bannerHelp} />
       </p>
+      {children}
       {onFound || onWipe ? (
         <div className="v2-device-lost__actions">
           {onFound ? (
@@ -171,6 +231,148 @@ export function MarkLostDialog({
         </Field>
         <Checkbox label={intl.formatMessage(lostMessages.ring)} checked={ring} onChange={(e) => setRing(e.target.checked)} />
       </form>
+    </Modal>
+  );
+}
+
+/** What the device did with the PIN, from its latest passcode reset's status; null when there is none to show. */
+function pinStatus(
+  intl: ReturnType<typeof useIntl>,
+  status: string | null | undefined,
+  detail: string | null | undefined,
+): string | null {
+  if (!status) return null;
+  if (status === 'done') return intl.formatMessage(lostMessages.pinDone);
+  if (status === 'pending' || status === 'delivered') return intl.formatMessage(lostMessages.pinWaiting);
+  return detail
+    ? intl.formatMessage(lostValueMessages.pinFailed, { detail })
+    : intl.formatMessage(lostMessages.pinFailedNoDetail);
+}
+
+/**
+ * The PIN Lost mode set, hidden until Reveal PIN (each reveal is in the audit log), with whether the device took it.
+ * Shown to an editor only: revealing needs edit_devices.
+ */
+export function LostPin({ deviceNumber }: { deviceNumber: string }) {
+  const intl = useIntl();
+  const [shown, setShown] = useState<{ pin: string; status?: string | null; detail?: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function reveal() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      setShown(await revealLostPin(deviceNumber));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const status = shown ? pinStatus(intl, shown.status, shown.detail) : null;
+  return (
+    <div className="v2-device-lostpin">
+      {shown ? (
+        <>
+          <span>
+            <FormattedMessage {...lostMessages.pinLabel} />:{' '}
+            <code className="v2-device-lostpin__pin" aria-label={intl.formatMessage(lostMessages.pinLabel)}>
+              {shown.pin}
+            </code>
+          </span>
+          {status ? <span className="v2-device-lostpin__status">{status}</span> : null}
+          <Button size="sm" icon={<IconEyeOff />} onClick={() => setShown(null)}>
+            <FormattedMessage {...lostMessages.hide} />
+          </Button>
+        </>
+      ) : (
+        <Button size="sm" icon={<IconEye />} disabled={busy} onClick={() => void reveal()}>
+          <FormattedMessage {...lostMessages.reveal} />
+        </Button>
+      )}
+      {failed ? (
+        <span role="alert" className="v2-device-lostpin__status">
+          <FormattedMessage {...lostMessages.revealFailed} />
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** For a device that is no longer lost but still has Lost mode's PIN (Mark as found kept or replaced it). */
+export function LostPinCallout({ deviceNumber }: { deviceNumber: string }) {
+  return (
+    <Callout tone="info" icon={<IconKey size={16} />} className="v2-device-lost">
+      <p>
+        <FormattedMessage {...lostMessages.pinSetByLost} />
+      </p>
+      <LostPin deviceNumber={deviceNumber} />
+    </Callout>
+  );
+}
+
+const PIN_HELP: Record<LostPinChoice, MessageDescriptor> = {
+  keep: lostMessages.pinKeepHelp,
+  new: lostMessages.pinNewHelp,
+  remove: lostMessages.pinRemoveHelp,
+};
+
+/** Mark as found for a device with a Lost mode PIN: asks what happens to it (keep, new, remove), then `onSend`. */
+export function MarkFoundDialog({
+  open,
+  target,
+  busy,
+  onCancel,
+  onSend,
+}: {
+  open: boolean;
+  target: ReactNode;
+  busy: boolean;
+  onCancel: () => void;
+  onSend: (pin: LostPinChoice) => void;
+}) {
+  const intl = useIntl();
+  const labelId = useId();
+  const helpId = useId();
+  const [choice, setChoice] = useState<LostPinChoice>('keep');
+  return (
+    <Modal
+      open={open}
+      size="sm"
+      title={intl.formatMessage(lostMessages.foundTitle)}
+      description={intl.formatMessage(lostMessages.foundDescription)}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button size="lg" disabled={busy} onClick={onCancel}>
+            <FormattedMessage {...lostMessages.cancel} />
+          </Button>
+          <Button size="lg" variant="primary" disabled={busy} onClick={() => open && onSend(choice)}>
+            <FormattedMessage {...lostMessages.markFound} />
+          </Button>
+        </>
+      }
+    >
+      {target}
+      <div className="v2-device-actionform">
+        <span id={labelId} className="v2-field__label">
+          <FormattedMessage {...lostMessages.pinChoice} />
+        </span>
+        <Segmented<LostPinChoice>
+          aria-labelledby={labelId}
+          aria-describedby={helpId}
+          value={choice}
+          onChange={setChoice}
+          options={[
+            { value: 'keep', label: intl.formatMessage(lostMessages.pinKeep) },
+            { value: 'new', label: intl.formatMessage(lostMessages.pinNew) },
+            { value: 'remove', label: intl.formatMessage(lostMessages.pinRemove) },
+          ]}
+        />
+        <p id={helpId} className="v2-device-lostpin__status">
+          <FormattedMessage {...PIN_HELP[choice]} />
+        </p>
+      </div>
     </Modal>
   );
 }

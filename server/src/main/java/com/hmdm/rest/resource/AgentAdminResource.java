@@ -18,6 +18,7 @@ import com.hmdm.persistence.domain.DeviceState;
 import com.hmdm.persistence.domain.DeviceSyncRow;
 import com.hmdm.notification.AgentWakeHub;
 import com.hmdm.rest.json.AgentBulkCommandRequest;
+import com.hmdm.rest.json.LostFoundRequest;
 import com.hmdm.rest.json.LostModeRequest;
 import com.hmdm.rest.json.Response;
 import com.hmdm.rest.json.agent.CommandHistoryView;
@@ -340,6 +341,10 @@ public class AgentAdminResource {
         AgentCommand command;
         try {
             command = enqueue(device, type, devicePayload, body.getRequiresCapability(), configured);
+            // A passcode set from the console replaces Lost mode's PIN: it can't be revealed any more.
+            if (LostMode.PASSCODE_RESET.equalsIgnoreCase(type)) {
+                commandDAO.setLostPin(device.getNumber(), null);
+            }
         } catch (DeviceGoneException e) {
             return deviceGone(deviceId, "queue command");
         }
@@ -466,9 +471,13 @@ public class AgentAdminResource {
         return command;
     }
 
-    /** Queue the ones of {@code commands} the device advertises, and wake it once. @return their types */
-    private List<String> enqueueSupported(Device device, List<AgentCommand> commands) {
-        Set<String> tokens = AgentCapabilityTokens.flatten(commandDAO.getDeviceCapabilities(device.getNumber()));
+    /** The capability tokens {@code device} last advertised. */
+    private Set<String> tokensOf(Device device) {
+        return AgentCapabilityTokens.flatten(commandDAO.getDeviceCapabilities(device.getNumber()));
+    }
+
+    /** Queue the ones of {@code commands} the device advertises ({@code tokens}), and wake it once. @return their types */
+    private List<String> enqueueSupported(Device device, Set<String> tokens, List<AgentCommand> commands) {
         List<AgentCommand> supported = LostMode.supported(commands, tokens);
         for (AgentCommand c : supported) {
             insert(device, c.getType(), c.getPayload(), c.getRequiresCapability(), false);
@@ -479,10 +488,12 @@ public class AgentAdminResource {
 
     // =================================================================================================================
     @ApiOperation(value = "Mark device as lost", notes = "Lost mode: records when the device was marked lost and by "
-            + "whom, and queues, each only if the device advertises it: device.lock, device.lockscreenMessage with "
+            + "whom, and queues, each only if the device advertises it: device.passcodeReset with a new random 6-digit "
+            + "PIN (replacing the device's own screen lock; stored, see POST lostPin), device.lock, "
+            + "device.lockscreenMessage with "
             + "`message` (required), device.powerMode alwaysOn, device.locationMode active, and device.ring when `ring` "
             + "is true. While the device is lost, the server stores the locations it reports even when its "
-            + "configuration says Do not track. Answers {lostAt, lostBy, queued: [types]}.")
+            + "configuration says Do not track. Answers {lostAt, lostBy, queued: [types], pinSet}.")
     @POST
     @Path("/devices/{deviceId}/lost")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -507,10 +518,13 @@ public class AgentAdminResource {
         }
         long now = System.currentTimeMillis();
         String by = SecurityContext.get().getCurrentUser().map(u -> u.getLogin()).orElse(null);
+        Set<String> tokens = tokensOf(device);
+        String pin = AgentCapabilityTokens.isAllowed(LostMode.PASSCODE_RESET, tokens) ? LostMode.newPin() : null;
         List<String> queued;
         try {
             commandDAO.markLost(device.getNumber(), now, by);
-            queued = enqueueSupported(device, LostMode.markLost(body.getMessage(), body.isRing()));
+            if (pin != null) commandDAO.setLostPin(device.getNumber(), pin);
+            queued = enqueueSupported(device, tokens, LostMode.markLost(body.getMessage(), body.isRing(), pin));
         } catch (DeviceGoneException e) {
             return deviceGone(deviceId, "mark device as lost");
         }
@@ -519,20 +533,28 @@ public class AgentAdminResource {
         result.put("lostAt", now);
         result.put("lostBy", by);
         result.put("queued", queued);
+        result.put("pinSet", pin != null);
         return Response.OK(result);
     }
 
     // =================================================================================================================
     @ApiOperation(value = "Mark device as found", notes = "Ends Lost mode: clears the mark, and queues, each only if the "
             + "device advertises it, device.lockscreenMessage with an empty message, and device.powerMode and "
-            + "device.locationMode back to what the device's configuration sets. A device that isn't marked lost is "
-            + "refused (error.agent.device.notLost). Answers {queued: [types]}.")
+            + "device.locationMode back to what the device's configuration sets. `pin` says what happens to the PIN Lost "
+            + "mode set: keep (the default: it stays on the device and can still be revealed), new (a new random PIN), "
+            + "or remove (no screen lock). A device that isn't marked lost is refused (error.agent.device.notLost). "
+            + "Answers {queued: [types], pinSet}.")
     @POST
     @Path("/devices/{deviceId}/found")
+    @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public Response markFound(@PathParam("deviceId") String deviceId) {
+    public Response markFound(@PathParam("deviceId") String deviceId, LostFoundRequest body) {
         if (!canEditDevices("mark device as found")) {
             return Response.PERMISSION_DENIED();
+        }
+        String choice = body == null || body.getPin() == null ? LostMode.PIN_KEEP : body.getPin();
+        if (!LostMode.isPinChoice(choice)) {
+            return Response.ERROR("error.agent.command.invalid");
         }
         if (!SecurityContext.get().getCurrentCustomerId().isPresent()) {
             return Response.PERMISSION_DENIED();
@@ -550,16 +572,67 @@ public class AgentAdminResource {
         }
         com.hmdm.persistence.domain.Configuration cfg = device.getConfigurationId() == null ? null
                 : unsecureDAO.getConfigurationById(device.getConfigurationId());
+        Set<String> tokens = tokensOf(device);
+        List<AgentCommand> commands = new ArrayList<>(LostMode.markFound(cfg));
+        String pin = commandDAO.getLostPin(device.getNumber());
+        // A device without a stored PIN, or one that no longer takes passcode resets, keeps what it has.
+        boolean changePin = pin != null && !LostMode.PIN_KEEP.equals(choice)
+                && AgentCapabilityTokens.isAllowed(LostMode.PASSCODE_RESET, tokens);
+        if (changePin) {
+            pin = LostMode.PIN_NEW.equals(choice) ? LostMode.newPin() : null;
+            commands.add(0, LostMode.passcode(pin == null ? "" : pin));
+        }
         List<String> queued;
         try {
             commandDAO.clearLost(device.getNumber());
-            queued = enqueueSupported(device, LostMode.markFound(cfg));
+            if (changePin) commandDAO.setLostPin(device.getNumber(), pin);
+            queued = enqueueSupported(device, tokens, commands);
         } catch (DeviceGoneException e) {
             return deviceGone(deviceId, "mark device as found");
         }
         logger.info("Device {} marked found by user {}: {} queued", deviceId,
                 SecurityContext.get().getCurrentUser().map(u -> u.getLogin()).orElse("?"), queued);
-        return Response.OK(java.util.Collections.singletonMap("queued", queued));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("queued", queued);
+        result.put("pinSet", pin != null);
+        return Response.OK(result);
+    }
+
+    // =================================================================================================================
+    @ApiOperation(value = "Reveal the Lost mode PIN", notes = "The screen-lock PIN Lost mode set on the device, for an "
+            + "editor to give to the device's user. A POST, so the audit log records every reveal; the PIN is never in "
+            + "it. Answers {pin, status, detail}: the status and detail of the device's latest device.passcodeReset "
+            + "(pending, delivered, done, failed ...), so the console can say whether the device took it. A device "
+            + "without a stored PIN: error.agent.device.noLostPin.")
+    @POST
+    @Path("/devices/{deviceId}/lostPin")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response revealLostPin(@PathParam("deviceId") String deviceId) {
+        if (!canEditDevices("reveal the Lost mode PIN")) {
+            return Response.PERMISSION_DENIED();
+        }
+        if (!SecurityContext.get().getCurrentCustomerId().isPresent()) {
+            return Response.PERMISSION_DENIED();
+        }
+        Device device = unsecureDAO.getDeviceByNumber(deviceId);
+        if (device == null) {
+            return Response.ERROR("error.agent.device.unknown");
+        }
+        if (!deviceDAO.isAccessibleToUser(device)) {
+            return Response.PERMISSION_DENIED();
+        }
+        String pin = commandDAO.getLostPin(device.getNumber());
+        if (pin == null) {
+            return Response.ERROR("error.agent.device.noLostPin");
+        }
+        logger.info("Lost mode PIN of device {} revealed to user {}", deviceId,
+                SecurityContext.get().getCurrentUser().map(u -> u.getLogin()).orElse("?"));
+        AgentCommand last = commandDAO.findLatestOfType(device.getNumber(), LostMode.PASSCODE_RESET);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("pin", pin);
+        result.put("status", last == null ? null : last.getStatus());
+        result.put("detail", last == null ? null : last.getDetail());
+        return Response.OK(result);
     }
 
     // =================================================================================================================

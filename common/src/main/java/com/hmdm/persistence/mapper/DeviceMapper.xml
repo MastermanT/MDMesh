@@ -28,7 +28,7 @@
         SELECT devices.id AS deviceId, devices.number, devices.description, devices.lastUpdate,
                devices.configurationId, devices.info, devices.imei, devices.phone, devices.customerId,
                devices.custom1, devices.custom2, devices.custom3, devices.oldNumber, devices.hardwareid,
-               devices.wipedAt, devices.lostAt, devices.lostBy,
+               devices.wipedAt, devices.lostAt, devices.lostBy, (devices.lostPin IS NOT NULL) AS lostPinSet,
                groups.id AS groupId, groups.name AS groupName,
                configurations.name as configName
         FROM devices
@@ -57,6 +57,7 @@
         <result property="wipedAt" column="wipedAt"/>
         <result property="lostAt" column="lostAt"/>
         <result property="lostBy" column="lostBy"/>
+        <result property="lostPinSet" column="lostPinSet"/>
         <result property="serial" column="serial"/>
         <result property="statusCode" column="statusCode"/>
         <result property="publicIp" column="publicIp"/>
@@ -277,7 +278,7 @@
     <select id="getAllDevices" parameterType="DeviceSearchRequest" resultMap="deviceResult">
         SELECT devices.id AS deviceId, devices.number, devices.description, devices.lastUpdate,
                devices.configurationId, devices.info, devices.imei, devices.phone, devices.customerId,
-               devices.enrollTime, devices.publicIp, devices.wipedAt, devices.lostAt, devices.lostBy,
+               devices.enrollTime, devices.publicIp, devices.wipedAt, devices.lostAt, devices.lostBy, (devices.lostPin IS NOT NULL) AS lostPinSet,
                (devices.infojson ->> 'mdmMode')::BOOLEAN AS mdmMode,
                <include refid="kioskModeReported"/> AS kioskMode,
                devices.infojson ->> 'androidVersion' AS androidVersion,

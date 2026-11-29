@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Scanner;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -65,5 +66,26 @@ public class LostSqlTest {
         String cs = xml.substring(at, xml.indexOf("</changeSet>", at));
         assertTrue(cs, cs.contains("ALTER TABLE devices ADD COLUMN lostAt BIGINT; ALTER TABLE devices ADD COLUMN lostBy VARCHAR(100);"));
         assertTrue(cs, cs.contains("<rollback>ALTER TABLE devices DROP COLUMN lostBy; ALTER TABLE devices DROP COLUMN lostAt;</rollback>"));
+        at = xml.indexOf("<changeSet id=\"26.11.29-devices-lostPin\" author=\"MastermanT\" context=\"common\">");
+        assertTrue("lostPin changeset", at >= 0);
+        cs = xml.substring(at, xml.indexOf("</changeSet>", at));
+        assertTrue(cs, cs.contains("<sql>ALTER TABLE devices ADD COLUMN lostPin VARCHAR(12);</sql>"));
+        assertTrue(cs, cs.contains("<rollback>ALTER TABLE devices DROP COLUMN lostPin;</rollback>"));
+    }
+
+    @Test
+    public void thePinIsReadOnlyToRevealIt() throws Exception {
+        assertTrue(squash(Fakes.sqlOf(AgentDeviceMapper.class, "setLostPin")).contains(
+                "UPDATE devices SET lostPin = #{pin} WHERE number = #{deviceNumber}"));
+        assertTrue(squash(Fakes.sqlOf(AgentDeviceMapper.class, "getLostPin")).contains(
+                "SELECT lostPin FROM devices WHERE number = #{deviceNumber}"));
+        String xml;
+        try (InputStream in = DeviceMapper.class.getResourceAsStream("DeviceMapper.xml")) {
+            xml = squash(new Scanner(in, "UTF-8").useDelimiter("\\A").next());
+        }
+        // The device and the list only say whether there is one: the PIN never rides along with a device.
+        assertEquals(2, xml.split("\\(devices\\.lostPin IS NOT NULL\\) AS lostPinSet", -1).length - 1);
+        assertEquals(2, xml.split("devices\\.lostPin", -1).length - 1);
+        assertTrue(xml.contains("<result property=\"lostPinSet\" column=\"lostPinSet\"/>"));
     }
 }

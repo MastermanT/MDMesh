@@ -58,8 +58,35 @@ public class LostModeTest {
 
     @Test
     public void ringIsSentOnlyWhenAsked() {
-        assertEquals(4, LostMode.markLost("m", false).size());
-        assertEquals("device.ring", LostMode.markLost("m", true).get(4).getType());
+        assertEquals(4, LostMode.markLost("m", false, null).size());
+        assertEquals("device.ring", LostMode.markLost("m", true, null).get(4).getType());
+    }
+
+    @Test
+    public void thePinIsSetBeforeTheLock() {
+        List<String> got = described(LostMode.markLost("m", false, "123456"));
+        assertEquals("device.passcodeReset {\"newPassword\":\"123456\"} device.passcodeReset", got.get(0));
+        assertEquals("device.lock null device.lock", got.get(1));
+        assertEquals(5, got.size());
+    }
+
+    @Test
+    public void aNewPinIsSixRandomDigits() {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 50; i++) {
+            String pin = LostMode.newPin();
+            assertTrue(pin, pin.matches("[0-9]{6}"));
+            seen.add(pin);
+        }
+        assertTrue("not the same PIN every time", seen.size() > 40);
+    }
+
+    @Test
+    public void removingThePinSendsAnEmptyPasscode() {
+        assertEquals(Arrays.asList("device.passcodeReset {\"newPassword\":\"\"} device.passcodeReset"),
+                described(Arrays.asList(LostMode.passcode(""))));
+        assertTrue(LostMode.isPinChoice("keep") && LostMode.isPinChoice("new") && LostMode.isPinChoice("remove"));
+        assertFalse(LostMode.isPinChoice("KEEP") || LostMode.isPinChoice("") || LostMode.isPinChoice(null));
     }
 
     @Test

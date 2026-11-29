@@ -109,6 +109,9 @@ public class Device implements CustomerData, Serializable {
     private Long lostAt;
     @ApiModelProperty(hidden = true)
     private String lostBy;
+    /** Whether a Lost mode PIN is stored (devices.lostPin); the PIN itself is only read to reveal it. */
+    @ApiModelProperty(hidden = true)
+    private boolean lostPinSet;
     @ApiModelProperty(hidden = true)
     private String serial;
     @ApiModelProperty("Stable per-device hardware id (enrollment-specific id / ANDROID_ID)")
@@ -399,6 +402,14 @@ public class Device implements CustomerData, Serializable {
 
     public void setLostBy(String lostBy) {
         this.lostBy = lostBy;
+    }
+
+    public boolean isLostPinSet() {
+        return lostPinSet;
+    }
+
+    public void setLostPinSet(boolean lostPinSet) {
+        this.lostPinSet = lostPinSet;
     }
 
     public String getSerial() {

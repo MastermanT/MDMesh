@@ -10,6 +10,7 @@ import com.hmdm.persistence.domain.Device;
 import com.hmdm.util.AgentCapabilityTokens;
 import com.hmdm.util.DesiredConfigBuilder;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -25,19 +26,32 @@ public final class LostMode {
     public static final String POWER_MODE = "device.powerMode";
     static final String LOCATION_MODE = "device.locationMode";
     static final String LOCK_SCREEN_MESSAGE = "device.lockscreenMessage";
+    public static final String PASSCODE_RESET = "device.passcodeReset";
+    /** Mark as found's choices for the Lost mode PIN: keep it (and its reveal), set a new one, or remove it. */
+    public static final String PIN_KEEP = "keep";
+    public static final String PIN_NEW = "new";
+    public static final String PIN_REMOVE = "remove";
+    /** Six digits, as the kiosk exit PIN's minimum: the lock screen's own lockouts make it slow to guess. */
+    static final int PIN_DIGITS = 6;
     /** A check-in sends the lost device's connectivity and location again at most this often. */
     static final long REQUEUE_AFTER_MS = 10L * 60L * 1000L;
     /** As the console's Ring. */
     private static final int RING_MS = 30_000;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private LostMode() {
     }
 
-    /** Mark as lost: lock, show {@code message} on the lock screen, always-on, accurate location, and ring if asked. */
-    public static List<AgentCommand> markLost(String message, boolean ring) {
+    /**
+     * Mark as lost: set {@code pin} as the screen lock (replacing the device's own; none when null), lock, show
+     * {@code message} on the lock screen, always-on, accurate location, and ring if asked. The PIN goes first, so the
+     * lock that follows needs it.
+     */
+    public static List<AgentCommand> markLost(String message, boolean ring, String pin) {
         List<AgentCommand> out = new ArrayList<>();
+        if (pin != null) out.add(passcode(pin));
         out.add(command("device.lock", null, "device.lock"));
         out.add(command(LOCK_SCREEN_MESSAGE, payload("message", message), LOCK_SCREEN_MESSAGE));
         out.addAll(keepLost());
@@ -62,6 +76,23 @@ public final class LostMode {
                 command(LOCK_SCREEN_MESSAGE, payload("message", ""), LOCK_SCREEN_MESSAGE),
                 power(power == null ? DesiredConfigBuilder.CONNECTIVITY_ADAPTIVE : power),
                 location(location));
+    }
+
+    /** A random {@value #PIN_DIGITS}-digit PIN. */
+    public static String newPin() {
+        StringBuilder pin = new StringBuilder(PIN_DIGITS);
+        for (int i = 0; i < PIN_DIGITS; i++) pin.append(RANDOM.nextInt(10));
+        return pin.toString();
+    }
+
+    /** Sets {@code pin} as the device's screen lock; the empty string removes the screen lock. */
+    public static AgentCommand passcode(String pin) {
+        return command(PASSCODE_RESET, payload("newPassword", pin), PASSCODE_RESET);
+    }
+
+    /** Whether {@code choice} is one of Mark as found's PIN choices. */
+    public static boolean isPinChoice(String choice) {
+        return PIN_KEEP.equals(choice) || PIN_NEW.equals(choice) || PIN_REMOVE.equals(choice);
     }
 
     /** The commands of {@code commands} whose capability the device advertises. */

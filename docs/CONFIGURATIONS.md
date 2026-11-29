@@ -91,11 +91,19 @@ commands at once.
 
 A device marked lost (**Mark as lost** on its page, under **Control → Remote actions**) is the exception to these two
 settings: it is switched to Always-on and Accurate location, and the server keeps the locations it reports even when
-its configuration says Do not track. Marking it lost also locks it and shows your lock-screen message, and can ring
-it. Each step is sent only if the device's agent supports it. **Mark as found**, on the banner of its page, clears the
-message and sends the configuration's Connectivity (Battery-saver when not managed) and Location reporting again.
-**Wipe** on that banner opens the usual factory reset confirmation. Both actions are in the audit log, with who did
-them.
+its configuration says Do not track. Marking it lost also sets a new random 6-digit screen-lock PIN, which replaces
+the device's own screen lock (PIN, pattern or password), locks it, shows your lock-screen message, and can ring it.
+Each step is sent only if the device's agent supports it. **Reveal PIN** on the banner shows the PIN and whether the
+device took it, for an editor (`edit_devices`); every reveal is in the audit log, the PIN never is. **Mark as found**,
+on the banner, clears the message, sends the configuration's Connectivity (Battery-saver when not managed) and
+Location reporting again, and asks what happens to the PIN: **Keep** (it stays on the device, and **Reveal PIN** stays
+on its page), **New PIN**, or **Remove** (no screen lock, also on a device that had its own before). A passcode reset
+sent from **Remote actions** replaces the PIN, and it can't be revealed any more. **Wipe** on the banner opens the
+usual factory reset confirmation. Both actions are in the audit log, with who did them.
+
+The PIN needs the agent's reset-password token, which it registers when it is enrolled. On a device that already had
+a screen lock then, Android activates the token only after the user has unlocked the device once; until then the PIN
+can't be set, and **Reveal PIN** says the device couldn't set it.
 
 The agent applies its configuration's connectivity and location again after a restart or a configuration change. When
 a lost device then reports another connectivity, the server sends Always-on and Accurate location again with its next

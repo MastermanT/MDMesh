@@ -64,6 +64,8 @@ export interface DeviceView {
   /** When a console user marked it lost (Lost mode), ms since epoch, and that user's login; absent when not lost. */
   lostAt?: number;
   lostBy?: string;
+  /** True when Lost mode set a screen-lock PIN an editor can reveal (revealLostPin); never the PIN itself. */
+  lostPinSet?: boolean;
 }
 
 /** Configuration lookup entry — see ConfigurationView. */

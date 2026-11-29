@@ -102,6 +102,10 @@ public class AgentDeviceAccessTest {
     private final List<String> enrolledQuery = new ArrayList<>();
     /** The capability matrix the devices last advertised. */
     private String caps;
+    /** The stored Lost mode PINs (devices.lostPin), by device number. */
+    private final Map<String, String> lostPins = new HashMap<>();
+    /** What findLatestOfType answers. */
+    private AgentCommand latest;
 
     private static Device device(int id, String number) {
         Device d = new Device();
@@ -170,7 +174,12 @@ public class AgentDeviceAccessTest {
             @Override public List<AgentCommand> listHistory(String n, long s, int l) { return history; }
             @Override public List listLocations(String n, long s, int l) { return new ArrayList<>(); }
             @Override public String getDeviceCapabilities(String n) { return caps != null ? caps : deviceCapabilities; }
-            @Override public AgentCommand findLatestOfType(String n, String t) { return null; }
+            @Override public AgentCommand findLatestOfType(String n, String t) { return latest; }
+            @Override public void setLostPin(String n, String pin) {
+                lostPins.put(n, pin);
+                sideEffects.add("pin " + n);
+            }
+            @Override public String getLostPin(String n) { return lostPins.get(n); }
             @Override public void markLost(String n, long at, String by) {
                 devices.get(n).setLostAt(at);
                 devices.get(n).setLostBy(by);
@@ -797,6 +806,107 @@ public class AgentDeviceAccessTest {
                 sideEffects);
     }
 
+    private static com.hmdm.rest.json.LostFoundRequest found(String pin) {
+        com.hmdm.rest.json.LostFoundRequest body = new com.hmdm.rest.json.LostFoundRequest();
+        body.setPin(pin);
+        return body;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void markLostSetsANewPinBeforeTheLockAndStoresIt() {
+        caps = "{\"device\":[\"passcodeReset\",\"lock\",\"lockscreenMessage\"]}";
+        Response r = resource.markLost(VISIBLE, lost("Call 555-0100", false));
+
+        String pin = lostPins.get(VISIBLE);
+        assertTrue(String.valueOf(pin), pin != null && pin.matches("[0-9]{6}"));
+        assertEquals(Arrays.asList(
+                "device.passcodeReset {\"newPassword\":\"" + pin + "\"} device.passcodeReset",
+                "device.lock null device.lock",
+                "device.lockscreenMessage {\"message\":\"Call 555-0100\"} device.lockscreenMessage"), insertedTypes());
+        Map<String, Object> data = (Map<String, Object>) r.getData();
+        assertEquals(true, data.get("pinSet"));
+        assertFalse("the PIN isn't in the answer", data.containsValue(pin));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void markLostSetsNoPinOnADeviceWithoutPasscodeReset() {
+        caps = "{\"device\":[\"lock\"]}";
+        Response r = resource.markLost(VISIBLE, lost("Call 555-0100", false));
+        assertFalse(lostPins.containsKey(VISIBLE));
+        assertEquals(false, ((Map<String, Object>) r.getData()).get("pinSet"));
+    }
+
+    @Test
+    public void markFoundKeepsReplacesOrRemovesThePinAsAsked() {
+        caps = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
+        for (String choice : new String[]{null, "keep", "new", "remove"}) {
+            inserted.clear();
+            lostPins.put(VISIBLE, "111111");
+            devices.get(VISIBLE).setLostAt(1000L);
+            assertEquals(choice, Response.ResponseStatus.OK, resource.markFound(VISIBLE, found(choice)).getStatus());
+            String first = inserted.get(0).getType() + " " + inserted.get(0).getPayload();
+            if (choice == null || "keep".equals(choice)) {
+                assertEquals(choice, "111111", lostPins.get(VISIBLE));
+                assertEquals(choice, "device.lockscreenMessage {\"message\":\"\"}", first);
+            } else if ("new".equals(choice)) {
+                String pin = lostPins.get(VISIBLE);
+                assertTrue(String.valueOf(pin), pin != null && pin.matches("[0-9]{6}"));
+                assertEquals("device.passcodeReset {\"newPassword\":\"" + pin + "\"}", first);
+            } else {
+                assertNull(lostPins.get(VISIBLE));
+                assertEquals("device.passcodeReset {\"newPassword\":\"\"}", first);
+            }
+        }
+    }
+
+    @Test
+    public void markFoundLeavesTheScreenLockAloneWithoutAStoredPin() {
+        caps = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
+        devices.get(VISIBLE).setLostAt(1000L);
+        assertEquals(Response.ResponseStatus.OK, resource.markFound(VISIBLE, found("remove")).getStatus());
+        assertEquals(Arrays.asList("device.lockscreenMessage {\"message\":\"\"} device.lockscreenMessage"),
+                insertedTypes());
+        assertEquals("error.agent.command.invalid", resource.markFound(VISIBLE, found("forget")).getMessage());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void revealGivesThePinAndWhetherTheDeviceTookIt() {
+        assertEquals("error.agent.device.noLostPin", resource.revealLostPin(VISIBLE).getMessage());
+        lostPins.put(VISIBLE, "246810");
+        latest = new AgentCommand();
+        latest.setStatus("failed");
+        latest.setDetail("resetPasswordWithToken rejected");
+
+        Map<String, Object> data = (Map<String, Object>) resource.revealLostPin(VISIBLE).getData();
+
+        assertEquals("246810", data.get("pin"));
+        assertEquals("failed", data.get("status"));
+        assertEquals("resetPasswordWithToken rejected", data.get("detail"));
+    }
+
+    @Test
+    public void revealIsRefusedOutsideTheUsersDevicesAndWithoutEditDevices() {
+        lostPins.put(HIDDEN, "246810");
+        lostPins.put(VISIBLE, "135790");
+        assertEquals("error.permission.denied", resource.revealLostPin(HIDDEN).getMessage());
+        assertEquals("error.agent.device.unknown", resource.revealLostPin("NO-SUCH-DEVICE").getMessage());
+        login(Fakes.user(9, CUSTOMER, "devices"));
+        assertEquals("error.permission.denied", resource.revealLostPin(VISIBLE).getMessage());
+    }
+
+    @Test
+    public void aPasscodeSentFromTheConsoleForgetsTheLostModePin() {
+        lostPins.put(VISIBLE, "135790");
+        AgentCommand cmd = new AgentCommand();
+        cmd.setType("device.passcodeReset");
+        cmd.setPayload("{\"newPassword\":\"999999\"}");
+        assertEquals(Response.ResponseStatus.OK, resource.queueCommand(VISIBLE, cmd).getStatus());
+        assertNull(lostPins.get(VISIBLE));
+    }
+
     @Test
     public void markLostNeedsAMessageAndEditDevices() {
         assertEquals("error.agent.command.invalid", resource.markLost(VISIBLE, lost("  ", false)).getMessage());
@@ -804,7 +914,7 @@ public class AgentDeviceAccessTest {
         login(Fakes.user(9, CUSTOMER, "devices"));
         assertEquals("error.permission.denied", resource.markLost(VISIBLE, lost("Call 555-0100", false)).getMessage());
         devices.get(VISIBLE).setLostAt(1000L);
-        assertEquals("error.permission.denied", resource.markFound(VISIBLE).getMessage());
+        assertEquals("error.permission.denied", resource.markFound(VISIBLE, null).getMessage());
         assertEquals("nothing marked, queued or woken", Collections.emptyList(), sideEffects);
     }
 
@@ -816,7 +926,7 @@ public class AgentDeviceAccessTest {
         devices.get(VISIBLE).setLostAt(1000L);
         devices.get(VISIBLE).setLostBy("user9");
 
-        Response r = resource.markFound(VISIBLE);
+        Response r = resource.markFound(VISIBLE, null);
 
         assertEquals(Response.ResponseStatus.OK, r.getStatus());
         assertNull(devices.get(VISIBLE).getLostAt());
@@ -830,10 +940,10 @@ public class AgentDeviceAccessTest {
     @Test
     public void markFoundOnADeviceNotMarkedLostChangesNothing() {
         caps = "{\"device\":[\"lockscreenMessage\"]}";
-        assertEquals("error.agent.device.notLost", resource.markFound(VISIBLE).getMessage());
+        assertEquals("error.agent.device.notLost", resource.markFound(VISIBLE, null).getMessage());
         assertEquals(Collections.emptyList(), sideEffects);
         devices.get(HIDDEN).setLostAt(1000L);
-        assertEquals("error.permission.denied", resource.markFound(HIDDEN).getMessage());
+        assertEquals("error.permission.denied", resource.markFound(HIDDEN, null).getMessage());
     }
 
     @Test

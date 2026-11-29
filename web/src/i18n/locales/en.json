@@ -261,6 +261,129 @@
   "devices.event.launchersUnhidden": {
     "defaultMessage": "Hidden launchers shown again"
   },
+  "devices.lost.badge": {
+    "defaultMessage": "Lost",
+    "description": "Red badge on a device marked lost"
+  },
+  "devices.lost.badgeTitle": {
+    "defaultMessage": "Marked lost {time}"
+  },
+  "devices.lost.banner": {
+    "defaultMessage": "Lost since {time}, marked by {user}."
+  },
+  "devices.lost.bannerHelp": {
+    "defaultMessage": "Its location is kept while it is lost, whatever its configuration says."
+  },
+  "devices.lost.bannerNoUser": {
+    "defaultMessage": "Lost since {time}."
+  },
+  "devices.lost.cancel": {
+    "defaultMessage": "Cancel"
+  },
+  "devices.lost.defaultText": {
+    "defaultMessage": "This device is lost. Please call …",
+    "description": "Prefilled lock-screen message; the admin adds a phone number"
+  },
+  "devices.lost.dialogDescription": {
+    "defaultMessage": "Sets a new 6-digit screen-lock PIN, which replaces the device’s own screen lock, locks the device, shows your message on its lock screen, and switches it to Always-on and Accurate location. Its location is kept even if its configuration says Do not track. You can reveal the PIN on the device’s page. Mark as found undoes this."
+  },
+  "devices.lost.dialogTitle": {
+    "defaultMessage": "Mark as lost?"
+  },
+  "devices.lost.found": {
+    "defaultMessage": "Marked as found"
+  },
+  "devices.lost.foundDescription": {
+    "defaultMessage": "Clears the lock-screen message and puts connectivity and location back to the configuration’s. Choose what happens to the screen-lock PIN Lost mode set."
+  },
+  "devices.lost.foundFailed": {
+    "defaultMessage": "Couldn’t mark as found"
+  },
+  "devices.lost.foundTitle": {
+    "defaultMessage": "Mark as found?"
+  },
+  "devices.lost.hide": {
+    "defaultMessage": "Hide PIN"
+  },
+  "devices.lost.markFailed": {
+    "defaultMessage": "Couldn’t mark as lost"
+  },
+  "devices.lost.markFound": {
+    "defaultMessage": "Mark as found"
+  },
+  "devices.lost.markLost": {
+    "defaultMessage": "Mark as lost"
+  },
+  "devices.lost.markLostTip": {
+    "defaultMessage": "Locks the device, shows a message on its lock screen and keeps reporting where it is."
+  },
+  "devices.lost.marked": {
+    "defaultMessage": "Marked as lost"
+  },
+  "devices.lost.message": {
+    "defaultMessage": "Lock-screen message"
+  },
+  "devices.lost.notLost": {
+    "defaultMessage": "The device isn’t marked lost. Reload the page."
+  },
+  "devices.lost.pinChoice": {
+    "defaultMessage": "Screen-lock PIN"
+  },
+  "devices.lost.pinDone": {
+    "defaultMessage": "The device has this PIN."
+  },
+  "devices.lost.pinFailed": {
+    "defaultMessage": "The device couldn’t set it: {detail}"
+  },
+  "devices.lost.pinFailedNoDetail": {
+    "defaultMessage": "The device couldn’t set it."
+  },
+  "devices.lost.pinKeep": {
+    "defaultMessage": "Keep",
+    "description": "Mark as found: keep the Lost mode PIN"
+  },
+  "devices.lost.pinKeepHelp": {
+    "defaultMessage": "The PIN stays on the device, and you can still reveal it here to give it to the user."
+  },
+  "devices.lost.pinLabel": {
+    "defaultMessage": "Screen-lock PIN"
+  },
+  "devices.lost.pinNew": {
+    "defaultMessage": "New PIN",
+    "description": "Mark as found: set a new random PIN"
+  },
+  "devices.lost.pinNewHelp": {
+    "defaultMessage": "The device gets a new random PIN, which you can reveal here. The old one stops working."
+  },
+  "devices.lost.pinRemove": {
+    "defaultMessage": "Remove",
+    "description": "Mark as found: remove the screen lock"
+  },
+  "devices.lost.pinRemoveHelp": {
+    "defaultMessage": "The device has no screen lock afterwards, also if it had its own before it was lost."
+  },
+  "devices.lost.pinSetByLost": {
+    "defaultMessage": "Lost mode set this device’s screen-lock PIN."
+  },
+  "devices.lost.pinWaiting": {
+    "defaultMessage": "Waiting for the device to set it."
+  },
+  "devices.lost.queued": {
+    "defaultMessage": "{count, plural, =0 {No command sent: the device doesn’t report support for these actions.} one {# command sent.} other {# commands sent.}}"
+  },
+  "devices.lost.reveal": {
+    "defaultMessage": "Reveal PIN"
+  },
+  "devices.lost.revealFailed": {
+    "defaultMessage": "Couldn’t reveal the PIN. Reload the page."
+  },
+  "devices.lost.ring": {
+    "defaultMessage": "Ring the device"
+  },
+  "devices.lost.wipe": {
+    "defaultMessage": "Wipe",
+    "description": "DESTRUCTIVE: opens the factory reset confirmation for a lost device"
+  },
   "enroll.config.noServerDefault": {
     "defaultMessage": "No server default"
   },

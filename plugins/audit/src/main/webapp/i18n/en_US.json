@@ -44,6 +44,7 @@
   "plugin.audit.action.device.retry.config": "Configuration sent to device again (Retry apply)",
   "plugin.audit.action.device.lost": "Device marked as lost",
   "plugin.audit.action.device.found": "Device marked as found",
+  "plugin.audit.action.device.lost.pin": "Lost mode PIN revealed",
   "plugin.audit.action.enroll.token.mint": "Enrollment code made",
   "plugin.audit.action.enroll.token.revoke.all": "All enrollment codes stopped",
   "plugin.audit.action.agent.rollout.start": "Agent rollout started",

@@ -27,6 +27,7 @@ import java.util.Optional;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /** Device commands sent from the console get an audit log record, and the record never holds the command payload. */
@@ -88,6 +89,16 @@ public class DeviceCommandAuditTest {
         AuditLogRecord record = audit("/rest/private/agent/v1/devices/h0001/found", "{}");
         assertEquals("plugin.audit.action.device.found", record.getAction());
         assertTrue(record.getPayload(), record.getPayload().contains("URI: /rest/private/agent/v1/devices/h0001/found"));
+    }
+
+    @Test
+    public void auditsRevealingTheLostModePinWithoutThePin() throws IOException, ServletException {
+        assertEquals(Optional.of(ResourceAuditInfo.REVEAL_LOST_PIN),
+                ResourceAuditInfo.findAuditInfo("POST", "/rest/private/agent/v1/devices/h0001/lostPin"));
+        assertFalse(ResourceAuditInfo.findAuditInfo("GET", "/rest/private/agent/v1/devices/h0001/lostPin").isPresent());
+        AuditLogRecord record = audit("/rest/private/agent/v1/devices/h0001/lostPin", "");
+        assertEquals("plugin.audit.action.device.lost.pin", record.getAction());
+        assertNull(record.getPayload());
     }
 
     @Test
