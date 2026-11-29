@@ -121,6 +121,7 @@ fun standardSections(
 ): List<ConfigSection> = listOf(
     LocationSection(setLocationMode),
     ConnectivitySection(setPowerMode),
+    WatchdogSection,
     AppPermissionsSection(store, appPermissions, grantLock, installs),
 )
 

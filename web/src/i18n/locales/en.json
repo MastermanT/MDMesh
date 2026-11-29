@@ -261,6 +261,9 @@
   "devices.event.launchersUnhidden": {
     "defaultMessage": "Hidden launchers shown again"
   },
+  "devices.event.watchdog": {
+    "defaultMessage": "Watchdog"
+  },
   "enroll.config.noServerDefault": {
     "defaultMessage": "No server default"
   },

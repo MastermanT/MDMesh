@@ -222,6 +222,7 @@ export const WARN_EVENTS: ReadonlySet<string> = new Set([
   'eventsDropped',
   'appsNotHidden',
   'launchersUnhidden',
+  'watchdog',
 ]);
 
 export function eventTone(type: string): StatusTone {

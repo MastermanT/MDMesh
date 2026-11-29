@@ -35,6 +35,8 @@ public class DesiredConfig {
      * keeps the mode it has, and documents without it keep their revision.
      */
     private DesiredConnectivity connectivity;
+    /** Present (1.13) = the unattended watchdog is on. Absent = off, and documents without it keep their revision. */
+    private DesiredWatchdog watchdog;
     /** Null for a legacy configuration row; empty means release all managed app permission overrides. */
     private List<DesiredAppPermissions> appPermissions;
 }

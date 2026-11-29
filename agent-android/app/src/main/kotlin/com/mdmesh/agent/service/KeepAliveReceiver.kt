@@ -13,7 +13,9 @@ import com.mdmesh.core.kiosk.AndroidUserSetup
 import com.mdmesh.core.kiosk.SetupQuiet
 import com.mdmesh.core.sync.CheckInCoordinator
 import com.mdmesh.core.sync.Heartbeat
+import com.mdmesh.core.store.ConfigStateStore
 import com.mdmesh.core.sync.SyncStatus
+import com.mdmesh.core.watchdog.UnattendedWatchdog
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +33,9 @@ import javax.inject.Inject
  *
  * It fires with or without a network, so it is also where a `wifiRadio` Off after which the device could not reach
  * the server is undone ([ConfigApplier.selfHealWifiRadio]). Wi-Fi still has to connect after that, so a healed
- * device usually reaches the server on a later check-in, not this one.
+ * device usually reaches the server on a later check-in, not this one. After the check-in it runs the configuration's
+ * unattended watchdog ([UnattendedWatchdog]), which restarts Wi-Fi and then reboots a device that has been without the
+ * server for too long.
  *
  * It is also the clock of a kiosk waiting for the setup wizard ([AndroidUserSetup.resume]): the wait is released here
  * once its cap has passed, under this heartbeat's wakelock. So are crash dialogs held back during setup ([SetupQuiet]),
@@ -46,6 +50,8 @@ class KeepAliveReceiver : BroadcastReceiver() {
     @Inject lateinit var installManager: InstallManager
     @Inject lateinit var userSetup: AndroidUserSetup
     @Inject lateinit var setupQuiet: SetupQuiet
+    @Inject lateinit var configStore: ConfigStateStore
+    @Inject lateinit var watchdog: UnattendedWatchdog
     @Inject @AgentScope lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -74,19 +80,38 @@ class KeepAliveReceiver : BroadcastReceiver() {
                 .onFailure { Log.w(TAG, "launcher recovery check failed", it) }
             // Removes an APK leftover of this process once it is old enough (rate-limited), so that doesn't wait
             // for another install or a restart.
-            Heartbeat.checkIn(
-                coordinator,
-                { Log.i(TAG, it) },
-                tidy = { installManager.sweepLeftoverDownloads(ifDue = true) },
-            ) {
-                try {
-                    configApplier.selfHealWifiRadio { syncStatus.lastSuccessAtMs }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "wifi radio self-heal check failed", e)
+            try {
+                Heartbeat.checkIn(
+                    coordinator,
+                    { Log.i(TAG, it) },
+                    tidy = { installManager.sweepLeftoverDownloads(ifDue = true) },
+                ) {
+                    try {
+                        configApplier.selfHealWifiRadio { syncStatus.lastSuccessAtMs }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "wifi radio self-heal check failed", e)
+                    }
                 }
+            } finally {
+                // After the attempt, also a failed one (no server is what it is for), so a server that just came back
+                // counts first. A failed check-in is still reported by Heartbeat.launch.
+                watch()
             }
+        }
+    }
+
+    /** The configuration's unattended watchdog, set by the newest delivered configuration. */
+    @Suppress("TooGenericExceptionCaught") // a failed check is logged; the next heartbeat checks again
+    private suspend fun watch() {
+        try {
+            val hours = (configStore.delivered ?: configStore.load())?.watchdog?.rebootAfterHours
+            watchdog.check(hours, syncStatus.lastSuccessAtMs)?.let { Log.i(TAG, "unattended watchdog: $it") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "unattended watchdog check failed", e)
         }
     }
 

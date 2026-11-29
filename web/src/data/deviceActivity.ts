@@ -115,6 +115,7 @@ export const EVENT_LABELS: Record<string, string> = {
 export const eventLabelMessages: Record<string, MessageDescriptor> = defineMessages({
   appsNotHidden: { id: 'devices.event.appsNotHidden', defaultMessage: 'Apps not hidden at enrollment' },
   launchersUnhidden: { id: 'devices.event.launchersUnhidden', defaultMessage: 'Hidden launchers shown again' },
+  watchdog: { id: 'devices.event.watchdog', defaultMessage: 'Watchdog' },
 });
 
 /** An event's label, or its raw type for an event this console doesn't know. */
@@ -142,6 +143,7 @@ export const EVENT_VERBS: Record<string, string> = {
   eventsDropped: 'dropped events it could not send',
   appsNotHidden: 'kept apps its enrollment QR asked it to hide',
   launchersUnhidden: 'showed launchers its enrollment QR hid again, as no other was left',
+  watchdog: 'was healed by the watchdog',
 };
 
 /** A commandResult event's detail is "<commandId>:<status>" (agent CheckInCoordinator); null for anything else. */

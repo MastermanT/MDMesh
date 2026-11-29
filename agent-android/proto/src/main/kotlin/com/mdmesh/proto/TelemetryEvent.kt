@@ -39,4 +39,7 @@ object EventType {
 
     /** Launchers the enrollment hid, shown again after setup since no other was left; detail as [APPS_NOT_HIDDEN]. */
     const val LAUNCHERS_UNHIDDEN = "launchersUnhidden"
+
+    /** The unattended watchdog restarted Wi-Fi or rebooted the device (1.13); the detail says which and why. */
+    const val WATCHDOG = "watchdog"
 }
