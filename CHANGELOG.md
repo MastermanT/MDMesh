@@ -26,6 +26,10 @@ New
   settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
   recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
   only.
+- Device page: a Wi-Fi tab lists the Wi-Fi networks saved on the device, the one it is connected to first, with each
+  network's security, hidden flag, MAC address setting (Android 13 and later) and proxy. Read networks asks the device
+  again. Needs agent 0.7.0, and Location turned on on the device: Android lists saved networks only then. Passwords
+  aren't shown: Android never gives them to apps.
 
 Fixes
 - Uploading a bundletool `.apks` that has `splits/` next to `standalones/` or `instant/` no longer installs those APKs
@@ -114,6 +118,7 @@ Under the hood
 - Agent: location, connectivity and app permission rules in a configuration are applied by one shared mechanism.
   An app permission the configuration dropped stops counting for the kiosk guard as soon as it is released, even
   when another rule in the same configuration failed.
+- Agent protocol 1.13: the `wifi.list` command and the `wifiNetworks` device capability (additive).
 
 ## v0.6.3 — 2026-12-07
 
