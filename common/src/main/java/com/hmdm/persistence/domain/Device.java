@@ -106,6 +106,10 @@ public class Device implements CustomerData, Serializable {
     @ApiModelProperty(hidden = true)
     private Long wipedAt;
     @ApiModelProperty(hidden = true)
+    private Long lostAt;
+    @ApiModelProperty(hidden = true)
+    private String lostBy;
+    @ApiModelProperty(hidden = true)
     private String serial;
     @ApiModelProperty("Stable per-device hardware id (enrollment-specific id / ANDROID_ID)")
     private String hardwareId;
@@ -379,6 +383,24 @@ public class Device implements CustomerData, Serializable {
         this.wipedAt = wipedAt;
     }
 
+    /** When a console user marked the device lost (Lost mode), epoch millis; null when it isn't lost. */
+    public Long getLostAt() {
+        return lostAt;
+    }
+
+    public void setLostAt(Long lostAt) {
+        this.lostAt = lostAt;
+    }
+
+    /** The login of the user who marked the device lost; null when it isn't lost. */
+    public String getLostBy() {
+        return lostBy;
+    }
+
+    public void setLostBy(String lostBy) {
+        this.lostBy = lostBy;
+    }
+
     public String getSerial() {
         return serial;
     }
@@ -438,6 +460,7 @@ public class Device implements CustomerData, Serializable {
                 ", androidVersion='" + androidVersion + '\'' +
                 ", enrollTime='" + enrollTime + '\'' +
                 ", wipedAt=" + wipedAt +
+                ", lostAt=" + lostAt +
                 ", serial='" + serial + '\'' +
                 ", statusCode='" + statusCode + '\'' +
                 ", oldNumber='" + oldNumber + '\'' +

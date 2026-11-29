@@ -124,7 +124,7 @@ public final class DesiredConfigBuilder {
      * also used for null) = read nothing. {@code off} is protocol 1.4: an older agent treats it as passive, which is
      * why {@link #isDoNotTrack} also makes the server drop any location such a device still reports.
      */
-    static String locationMode(RequestUpdatesType t) {
+    public static String locationMode(RequestUpdatesType t) {
         if (t == RequestUpdatesType.GPS) return "active";
         if (t == RequestUpdatesType.WIFI) return "passive";
         return "off";

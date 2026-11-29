@@ -93,6 +93,72 @@
     "defaultMessage": "Queued for {queued, plural, one {# device} other {# devices}}{skipped, plural, =0 {} other { (# skipped)}}; unconfirmed for {unconfirmed, plural, one {# device} other {# devices}}, which may have it already{rest, plural, =0 {} one {; not sent to # device} other {; not sent to # devices}}: {reason}",
     "description": "A send to several devices whose answer was lost part-way: queued, skipped by the server, sent but not confirmed (the server may have queued it), and not sent; reason is the lost answer"
   },
+  "devices.lost.badge": {
+    "defaultMessage": "Lost",
+    "description": "Red badge on a device marked lost"
+  },
+  "devices.lost.badgeTitle": {
+    "defaultMessage": "Marked lost {time}"
+  },
+  "devices.lost.banner": {
+    "defaultMessage": "Lost since {time}, marked by {user}."
+  },
+  "devices.lost.bannerHelp": {
+    "defaultMessage": "Its location is kept while it is lost, whatever its configuration says."
+  },
+  "devices.lost.bannerNoUser": {
+    "defaultMessage": "Lost since {time}."
+  },
+  "devices.lost.cancel": {
+    "defaultMessage": "Cancel"
+  },
+  "devices.lost.defaultText": {
+    "defaultMessage": "This device is lost. Please call …",
+    "description": "Prefilled lock-screen message; the admin adds a phone number"
+  },
+  "devices.lost.dialogDescription": {
+    "defaultMessage": "Locks the device, shows your message on its lock screen, and switches it to Always-on and Accurate location. Its location is kept even if its configuration says Do not track. Mark as found undoes this."
+  },
+  "devices.lost.dialogTitle": {
+    "defaultMessage": "Mark as lost?"
+  },
+  "devices.lost.found": {
+    "defaultMessage": "Marked as found"
+  },
+  "devices.lost.foundFailed": {
+    "defaultMessage": "Couldn’t mark as found"
+  },
+  "devices.lost.markFailed": {
+    "defaultMessage": "Couldn’t mark as lost"
+  },
+  "devices.lost.markFound": {
+    "defaultMessage": "Mark as found"
+  },
+  "devices.lost.markLost": {
+    "defaultMessage": "Mark as lost"
+  },
+  "devices.lost.markLostTip": {
+    "defaultMessage": "Locks the device, shows a message on its lock screen and keeps reporting where it is."
+  },
+  "devices.lost.marked": {
+    "defaultMessage": "Marked as lost"
+  },
+  "devices.lost.message": {
+    "defaultMessage": "Lock-screen message"
+  },
+  "devices.lost.notLost": {
+    "defaultMessage": "The device isn’t marked lost. Reload the page."
+  },
+  "devices.lost.queued": {
+    "defaultMessage": "{count, plural, =0 {No command sent: the device doesn’t report support for these actions.} one {# command sent.} other {# commands sent.}}"
+  },
+  "devices.lost.ring": {
+    "defaultMessage": "Ring the device"
+  },
+  "devices.lost.wipe": {
+    "defaultMessage": "Wipe",
+    "description": "DESTRUCTIVE: opens the factory reset confirmation for a lost device"
+  },
   "settings.nav.updates.rollingBack": {
     "defaultMessage": "Rolling back"
   },

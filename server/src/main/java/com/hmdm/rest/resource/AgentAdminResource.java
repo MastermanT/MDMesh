@@ -17,6 +17,7 @@ import com.hmdm.persistence.domain.DeviceState;
 import com.hmdm.persistence.domain.DeviceSyncRow;
 import com.hmdm.notification.AgentWakeHub;
 import com.hmdm.rest.json.AgentBulkCommandRequest;
+import com.hmdm.rest.json.LostModeRequest;
 import com.hmdm.rest.json.Response;
 import com.hmdm.rest.json.agent.CommandHistoryView;
 import com.hmdm.rest.json.agent.ConfigStatusView;
@@ -24,6 +25,7 @@ import com.hmdm.rest.json.agent.ConfigSyncSummary;
 import com.hmdm.rest.resource.support.AdminCommandPolicy;
 import com.hmdm.rest.resource.support.InstallHashes;
 import com.hmdm.rest.resource.support.KioskCommandImages;
+import com.hmdm.rest.resource.support.LostMode;
 import com.hmdm.rest.json.agent.DesiredConfig;
 import com.hmdm.rest.resource.support.ConfigReconciler;
 import com.hmdm.rest.resource.support.ConfigReconciler.ConfiguredKioskUnavailable;
@@ -404,6 +406,14 @@ public class AgentAdminResource {
      *  @throws DeviceGoneException the device was deleted meanwhile */
     private AgentCommand enqueue(Device device, String type, String payload, String requiresCapability,
                                  boolean configured) {
+        AgentCommand command = insert(device, type, payload, requiresCapability, configured);
+        // Best effort: without a live connection it gets the command at its next check-in.
+        wakeHub.wake(device.getNumber(), "commands");
+        return command;
+    }
+
+    private AgentCommand insert(Device device, String type, String payload, String requiresCapability,
+                                boolean configured) {
         AgentCommand command = new AgentCommand();
         command.setDeviceNumber(device.getNumber());
         command.setType(type);
@@ -413,9 +423,103 @@ public class AgentAdminResource {
         command.setStatus("pending");
         command.setCreatedAt(System.currentTimeMillis());
         commandDAO.insert(command);
-        // Best effort: without a live connection it gets the command at its next check-in.
-        wakeHub.wake(device.getNumber(), "commands");
         return command;
+    }
+
+    /** Queue the ones of {@code commands} the device advertises, and wake it once. @return their types */
+    private List<String> enqueueSupported(Device device, List<AgentCommand> commands) {
+        Set<String> tokens = AgentCapabilityTokens.flatten(commandDAO.getDeviceCapabilities(device.getNumber()));
+        List<AgentCommand> supported = LostMode.supported(commands, tokens);
+        for (AgentCommand c : supported) {
+            insert(device, c.getType(), c.getPayload(), c.getRequiresCapability(), false);
+        }
+        if (!supported.isEmpty()) wakeHub.wake(device.getNumber(), "commands");
+        return LostMode.types(supported);
+    }
+
+    // =================================================================================================================
+    @ApiOperation(value = "Mark device as lost", notes = "Lost mode: records when the device was marked lost and by "
+            + "whom, and queues, each only if the device advertises it: device.lock, device.lockscreenMessage with "
+            + "`message` (required), device.powerMode alwaysOn, device.locationMode active, and device.ring when `ring` "
+            + "is true. While the device is lost, the server stores the locations it reports even when its "
+            + "configuration says Do not track. Answers {lostAt, lostBy, queued: [types]}.")
+    @POST
+    @Path("/devices/{deviceId}/lost")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response markLost(@PathParam("deviceId") String deviceId, LostModeRequest body) {
+        if (!canEditDevices("mark device as lost")) {
+            return Response.PERMISSION_DENIED();
+        }
+        if (body == null || body.getMessage() == null || body.getMessage().trim().isEmpty()) {
+            return Response.ERROR("error.agent.command.invalid");
+        }
+        if (!SecurityContext.get().getCurrentCustomerId().isPresent()) {
+            return Response.PERMISSION_DENIED();
+        }
+        Device device = unsecureDAO.getDeviceByNumber(deviceId);
+        if (device == null) {
+            return Response.ERROR("error.agent.device.unknown");
+        }
+        Response refused = queueRefusal(device);
+        if (refused != null) {
+            return refused;
+        }
+        long now = System.currentTimeMillis();
+        String by = SecurityContext.get().getCurrentUser().map(u -> u.getLogin()).orElse(null);
+        List<String> queued;
+        try {
+            commandDAO.markLost(device.getNumber(), now, by);
+            queued = enqueueSupported(device, LostMode.markLost(body.getMessage(), body.isRing()));
+        } catch (DeviceGoneException e) {
+            return deviceGone(deviceId, "mark device as lost");
+        }
+        logger.info("Device {} marked lost by user {}: {} queued", deviceId, by, queued);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("lostAt", now);
+        result.put("lostBy", by);
+        result.put("queued", queued);
+        return Response.OK(result);
+    }
+
+    // =================================================================================================================
+    @ApiOperation(value = "Mark device as found", notes = "Ends Lost mode: clears the mark, and queues, each only if the "
+            + "device advertises it, device.lockscreenMessage with an empty message, and device.powerMode and "
+            + "device.locationMode back to what the device's configuration sets. A device that isn't marked lost is "
+            + "refused (error.agent.device.notLost). Answers {queued: [types]}.")
+    @POST
+    @Path("/devices/{deviceId}/found")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response markFound(@PathParam("deviceId") String deviceId) {
+        if (!canEditDevices("mark device as found")) {
+            return Response.PERMISSION_DENIED();
+        }
+        if (!SecurityContext.get().getCurrentCustomerId().isPresent()) {
+            return Response.PERMISSION_DENIED();
+        }
+        Device device = unsecureDAO.getDeviceByNumber(deviceId);
+        if (device == null) {
+            return Response.ERROR("error.agent.device.unknown");
+        }
+        Response refused = queueRefusal(device);
+        if (refused != null) {
+            return refused;
+        }
+        if (device.getLostAt() == null) {
+            return Response.ERROR("error.agent.device.notLost");
+        }
+        com.hmdm.persistence.domain.Configuration cfg = device.getConfigurationId() == null ? null
+                : unsecureDAO.getConfigurationById(device.getConfigurationId());
+        List<String> queued;
+        try {
+            commandDAO.clearLost(device.getNumber());
+            queued = enqueueSupported(device, LostMode.markFound(cfg));
+        } catch (DeviceGoneException e) {
+            return deviceGone(deviceId, "mark device as found");
+        }
+        logger.info("Device {} marked found by user {}: {} queued", deviceId,
+                SecurityContext.get().getCurrentUser().map(u -> u.getLogin()).orElse("?"), queued);
+        return Response.OK(java.util.Collections.singletonMap("queued", queued));
     }
 
     // =================================================================================================================

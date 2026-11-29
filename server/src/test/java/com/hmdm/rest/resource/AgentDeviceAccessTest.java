@@ -96,6 +96,8 @@ public class AgentDeviceAccessTest {
     private String stateApplied;
     private int revisionReads;
     private final List<String> enrolledQuery = new ArrayList<>();
+    /** The capability matrix the devices last advertised. */
+    private String caps;
 
     private static Device device(int id, String number) {
         Device d = new Device();
@@ -156,8 +158,18 @@ public class AgentDeviceAccessTest {
             @Override public List listEvents(String n, long s, int l) { return new ArrayList<>(); }
             @Override public List<AgentCommand> listHistory(String n, long s, int l) { return history; }
             @Override public List listLocations(String n, long s, int l) { return new ArrayList<>(); }
-            @Override public String getDeviceCapabilities(String n) { return deviceCapabilities; }
+            @Override public String getDeviceCapabilities(String n) { return caps != null ? caps : deviceCapabilities; }
             @Override public AgentCommand findLatestOfType(String n, String t) { return null; }
+            @Override public void markLost(String n, long at, String by) {
+                devices.get(n).setLostAt(at);
+                devices.get(n).setLostBy(by);
+                sideEffects.add("lost " + n + " by " + by);
+            }
+            @Override public void clearLost(String n) {
+                devices.get(n).setLostAt(null);
+                devices.get(n).setLostBy(null);
+                sideEffects.add("found " + n);
+            }
             @Override public List<Device> listEnrolledSince(int customerId, int userId, boolean superAdmin, long since,
                                                             int limit) {
                 enrolledQuery.add(customerId + ":" + userId + ":" + since + ":" + limit);
@@ -400,6 +412,7 @@ public class AgentDeviceAccessTest {
         routes.put("locations", () -> resource.listLocations(number, null));
         routes.put("forceSync", () -> resource.forceSync(number));
         routes.put("retryConfig", () -> resource.retryConfig(number));
+        routes.put("markLost", () -> resource.markLost(number, lost("Call 555-0100", false)));
         return routes;
     }
 
@@ -695,7 +708,7 @@ public class AgentDeviceAccessTest {
         devices.get(VISIBLE).setWipedAt(1000L);
         socketOpen = true;
         Map<String, Supplier<Response>> routes = perDeviceRoutes(VISIBLE);
-        for (String name : new String[]{"queueCommand", "syncApps", "retryConfig"}) {
+        for (String name : new String[]{"queueCommand", "syncApps", "retryConfig", "markLost"}) {
             Response r = routes.get(name).get();
             assertEquals(name, Response.ResponseStatus.ERROR, r.getStatus());
             assertEquals(name, "error.agent.command.wiped", r.getMessage());
@@ -707,10 +720,84 @@ public class AgentDeviceAccessTest {
     @Test
     public void everyRouteThatQueuesForADeviceAnswersAnUnknownOneAlike() {
         Map<String, Supplier<Response>> routes = perDeviceRoutes("NO-SUCH-DEVICE");
-        for (String name : new String[]{"queueCommand", "syncApps", "retryConfig", "forceSync"}) {
+        for (String name : new String[]{"queueCommand", "syncApps", "retryConfig", "forceSync", "markLost"}) {
             assertEquals(name, "error.agent.device.unknown", routes.get(name).get().getMessage());
         }
         assertEquals(Collections.emptyList(), sideEffects);
+    }
+
+    private static com.hmdm.rest.json.LostModeRequest lost(String message, boolean ring) {
+        com.hmdm.rest.json.LostModeRequest body = new com.hmdm.rest.json.LostModeRequest();
+        body.setMessage(message);
+        body.setRing(ring);
+        return body;
+    }
+
+    private List<String> insertedTypes() {
+        List<String> types = new ArrayList<>();
+        for (AgentCommand c : inserted) types.add(c.getType() + " " + c.getPayload() + " " + c.getRequiresCapability());
+        return types;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void markLostRecordsWhoAndWhenAndQueuesOnlyWhatTheDeviceTakes() {
+        caps = "{\"device\":[\"lock\",\"lockscreenMessage\",\"powerMode\",\"ring\"]}";
+        Response r = resource.markLost(VISIBLE, lost("Lost. Call \"IT\" 555-0100", true));
+
+        assertEquals(Response.ResponseStatus.OK, r.getStatus());
+        Map<String, Object> data = (Map<String, Object>) r.getData();
+        assertEquals("user9", data.get("lostBy"));
+        assertEquals(devices.get(VISIBLE).getLostAt(), data.get("lostAt"));
+        assertEquals("no device.locationMode: the device doesn't advertise it",
+                Arrays.asList("device.lock", "device.lockscreenMessage", "device.powerMode", "device.ring"), data.get("queued"));
+        assertEquals(Arrays.asList(
+                "device.lock null device.lock",
+                "device.lockscreenMessage {\"message\":\"Lost. Call \\\"IT\\\" 555-0100\"} device.lockscreenMessage",
+                "device.powerMode {\"mode\":\"alwaysOn\"} device.powerMode",
+                "device.ring {\"durationMs\":30000} device.ring"), insertedTypes());
+        assertEquals("marked, then queued, then one wake", Arrays.asList("lost " + VISIBLE + " by user9",
+                "insert " + VISIBLE, "insert " + VISIBLE, "insert " + VISIBLE, "insert " + VISIBLE, "wake " + VISIBLE),
+                sideEffects);
+    }
+
+    @Test
+    public void markLostNeedsAMessageAndEditDevices() {
+        assertEquals("error.agent.command.invalid", resource.markLost(VISIBLE, lost("  ", false)).getMessage());
+        assertEquals("error.agent.command.invalid", resource.markLost(VISIBLE, null).getMessage());
+        login(Fakes.user(9, CUSTOMER, "devices"));
+        assertEquals("error.permission.denied", resource.markLost(VISIBLE, lost("Call 555-0100", false)).getMessage());
+        devices.get(VISIBLE).setLostAt(1000L);
+        assertEquals("error.permission.denied", resource.markFound(VISIBLE).getMessage());
+        assertEquals("nothing marked, queued or woken", Collections.emptyList(), sideEffects);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void markFoundPutsTheDeviceBackOnItsConfiguration() {
+        // The devices' configuration says Do not track and leaves connectivity unmanaged.
+        caps = "{\"device\":[\"lockscreenMessage\",\"powerMode\",\"locationMode\",\"locationOff\"]}";
+        devices.get(VISIBLE).setLostAt(1000L);
+        devices.get(VISIBLE).setLostBy("user9");
+
+        Response r = resource.markFound(VISIBLE);
+
+        assertEquals(Response.ResponseStatus.OK, r.getStatus());
+        assertNull(devices.get(VISIBLE).getLostAt());
+        assertEquals(Arrays.asList(
+                "device.lockscreenMessage {\"message\":\"\"} device.lockscreenMessage",
+                "device.powerMode {\"mode\":\"adaptive\"} device.powerMode",
+                "device.locationMode {\"mode\":\"off\"} device.locationOff"), insertedTypes());
+        assertEquals(3, ((List<String>) ((Map<String, Object>) r.getData()).get("queued")).size());
+    }
+
+    @Test
+    public void markFoundOnADeviceNotMarkedLostChangesNothing() {
+        caps = "{\"device\":[\"lockscreenMessage\"]}";
+        assertEquals("error.agent.device.notLost", resource.markFound(VISIBLE).getMessage());
+        assertEquals(Collections.emptyList(), sideEffects);
+        devices.get(HIDDEN).setLostAt(1000L);
+        assertEquals("error.permission.denied", resource.markFound(HIDDEN).getMessage());
     }
 
     @Test

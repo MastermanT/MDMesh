@@ -27,6 +27,7 @@ import com.hmdm.rest.json.agent.AgentEnrollRequest;
 import com.hmdm.rest.json.agent.AgentEnrollResponse;
 import com.hmdm.rest.json.agent.AgentProtocol;
 import com.hmdm.rest.json.agent.AgentTelemetryEvent;
+import com.hmdm.rest.resource.support.LostMode;
 import com.hmdm.util.AgentCapabilityTokens;
 import com.hmdm.util.CryptoUtil;
 import com.hmdm.util.WindowLimiter;
@@ -416,6 +417,7 @@ public class AgentResource {
                 request.getState() == null ? null : request.getState().getAppliedConfigRevision());
         String agentVersion = request.getState() == null ? null : storable("Device " + deviceNumber, "agentVersion",
                 request.getState().getAgentVersion(), MAX_AGENT_VERSION_CHARS);
+        String powerMode = null;
         if (request.getState() != null) {
             AgentDeviceState s = request.getState();
             String androidRelease = storable("Device " + deviceNumber, "androidRelease", s.getAndroidRelease(),
@@ -429,7 +431,8 @@ public class AgentResource {
             row.setAndroidRelease(androidRelease);
             row.setLastBootAt(s.getLastBootAt());
             row.setAgentVersion(agentVersion);
-            row.setPowerMode(storable("Device " + deviceNumber, "powerMode", s.getPowerMode(), MAX_POWER_MODE_CHARS));
+            powerMode = storable("Device " + deviceNumber, "powerMode", s.getPowerMode(), MAX_POWER_MODE_CHARS);
+            row.setPowerMode(powerMode);
             row.setAppliedConfigRevision(appliedRevision);
             row.setAppliedConfigAt(null);
             // The server (not the device) knows the public IP — inject it into the census JSON.
@@ -547,6 +550,8 @@ public class AgentResource {
         appReconciler.reconcile(device, deviceTokens, appsRevision, now);
         // A staged agent update whose command expired (its result was lost) or was never queued: queue it again here.
         rolloutRequeuer.requeue(device, now);
+        // A lost device back on its configuration's connectivity (a restart, a configuration change): Lost mode again.
+        requeueLostMode(device, powerMode, deviceTokens, now);
 
         // Stamp last-seen so the admin UI shows the device online: after the writes above, so a check-in that fails
         // before the server picks the device's commands doesn't (one that fails delivering them below still can);
@@ -904,14 +909,34 @@ public class AgentResource {
     }
 
     /**
+     * Queues Lost mode's connectivity and location again when {@link LostMode#shouldRequeue} says so. Only for an agent
+     * that takes device.powerMode: the last one is what limits how often this runs.
+     */
+    private void requeueLostMode(Device device, String powerMode, Set<String> deviceTokens, long now) {
+        if (device.getLostAt() == null || !AgentCapabilityTokens.isAllowed(LostMode.POWER_MODE, deviceTokens)
+                || !LostMode.shouldRequeue(device, powerMode,
+                commandDAO.findLatestOfType(device.getNumber(), LostMode.POWER_MODE), now)) {
+            return;
+        }
+        for (AgentCommand c : LostMode.supported(LostMode.keepLost(), deviceTokens)) {
+            c.setDeviceNumber(device.getNumber());
+            c.setStatus("pending");
+            c.setCreatedAt(now);
+            commandDAO.insert(c);
+        }
+        logger.info("Lost device {} reported connectivity {}: Lost mode sent again", device.getNumber(), powerMode);
+    }
+
+    /**
      * "Do not track" is enforced here too, not only by the agent: agents before protocol 1.4 read the config's
      * {@code location.mode = off} as passive and keep reporting last-known fixes, and any agent reports one before
      * its first config.apply lands. So when the device's configuration says Do not track, the fix is removed from the
      * telemetry before it is stored (and so never reaches the breadcrumb trail). Looked up only when a fix is present.
+     * A device marked lost (Lost mode) keeps its fixes whatever its configuration says.
      */
     private void dropLocationWhenNotTracked(Device device, JsonNode tel) {
         if (tel == null || !tel.path("dynamic").isObject() || !tel.path("dynamic").has("location")
-                || device.getConfigurationId() == null) {
+                || device.getConfigurationId() == null || device.getLostAt() != null) {
             return;
         }
         try {

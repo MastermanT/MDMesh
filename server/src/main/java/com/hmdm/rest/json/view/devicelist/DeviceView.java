@@ -177,6 +177,16 @@ public class DeviceView {
         return device.getWipedAt();
     }
 
+    @ApiModelProperty("When a console user marked the device lost (Lost mode); absent if it isn't lost")
+    public Long getLostAt() {
+        return device.getLostAt();
+    }
+
+    @ApiModelProperty("The login of the user who marked the device lost; absent if it isn't lost")
+    public String getLostBy() {
+        return device.getLostBy();
+    }
+
     @ApiModelProperty("Device serial number")
     public String getSerial() {
         return device.getSerial();

@@ -71,6 +71,26 @@ public class DeviceCommandAuditTest {
     }
 
     @Test
+    public void auditsMarkingADeviceLostWithItsMessage() throws IOException, ServletException {
+        assertEquals(Optional.of(ResourceAuditInfo.MARK_DEVICE_LOST),
+                ResourceAuditInfo.findAuditInfo("POST", "/rest/private/agent/v1/devices/h0001/lost"));
+        assertFalse(ResourceAuditInfo.findAuditInfo("POST", "/rest/private/agent/v1/devices/a/b/lost").isPresent());
+        AuditLogRecord record = audit("/rest/private/agent/v1/devices/h0001/lost",
+                "{\"message\":\"Please call 555-0100\",\"ring\":true}");
+        assertEquals("plugin.audit.action.device.lost", record.getAction());
+        assertTrue(record.getPayload(), record.getPayload().contains("Please call 555-0100"));
+    }
+
+    @Test
+    public void auditsMarkingADeviceFound() throws IOException, ServletException {
+        assertEquals(Optional.of(ResourceAuditInfo.MARK_DEVICE_FOUND),
+                ResourceAuditInfo.findAuditInfo("POST", "/rest/private/agent/v1/devices/h0001/found"));
+        AuditLogRecord record = audit("/rest/private/agent/v1/devices/h0001/found", "{}");
+        assertEquals("plugin.audit.action.device.found", record.getAction());
+        assertTrue(record.getPayload(), record.getPayload().contains("URI: /rest/private/agent/v1/devices/h0001/found"));
+    }
+
+    @Test
     public void doesNotAuditOtherRoutes() {
         // Reading the command history is not an action.
         assertFalse(ResourceAuditInfo.findAuditInfo("GET", "/rest/private/agent/v1/devices/h0001/commands").isPresent());

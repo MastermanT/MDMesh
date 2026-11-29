@@ -61,6 +61,9 @@ export interface DeviceView {
   /** When the server delivered a factory reset (device.wipe) to it, ms since epoch; absent when it was not wiped.
    *  The device erases itself before it can report, so it never checks in again under this record. */
   wipedAt?: number;
+  /** When a console user marked it lost (Lost mode), ms since epoch, and that user's login; absent when not lost. */
+  lostAt?: number;
+  lostBy?: string;
 }
 
 /** Configuration lookup entry — see ConfigurationView. */

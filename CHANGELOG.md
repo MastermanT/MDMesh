@@ -17,6 +17,13 @@ Upgrading
   block (it needs minisign) that runs it only when it matches the signed release manifest. From source,
   `./setup.sh --update` stops until you have ([UPGRADING.md](docs/UPGRADING.md#postgresql-18)).
 - Updates no longer choose a configuration for new devices or turn on creating new devices. Only a new install does.
+- The database update adds `devices.lostAt` and `devices.lostBy` for Lost mode. Existing devices start not lost.
+
+New
+- Lost mode: **Mark as lost** on a device's page locks it, shows a lock-screen message, switches it to Always-on and
+  Accurate location, and can ring it. While lost, the server keeps its locations even under Do not track, and Devices
+  shows a red **Lost** badge with since when and by whom. **Mark as found** clears the message and puts connectivity
+  and location back to the configuration's. Both are in the audit log (#268).
 
 New
 - Switching Bluetooth or USB storage from Block to Not managed now lifts the block on agent 0.7.0. On older agents,

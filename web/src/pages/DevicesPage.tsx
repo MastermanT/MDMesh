@@ -72,6 +72,7 @@ import { ISSUE_ORDER, ISSUE_REASON, issueKind, type IssueKind, type Presence } f
 import { notConnected } from '../data/presence';
 import { useFleetSync } from '../data/useFleetSync';
 import { ISSUE_CHIP, syncKind, syncLabel } from './devicesStatus';
+import { LostBadge } from './DeviceLost';
 import './DevicesPage.css';
 import { apiErrorText, asSentence } from '../api/errorText';
 
@@ -587,6 +588,15 @@ export function DevicesPage() {
     if (p === 'attention' && k) reason = ISSUE_REASON[k];
     else if (p === 'offline' && !d.lastUpdate) reason = 'Never checked in';
     else if (p === 'wiped') reason = <RelativeTime value={d.wipedAt} prefix="Wiped " />;
+    // Lost mode: the red badge before any other reason (a wiped device is shown as wiped).
+    if (d.lostAt != null && p !== 'wiped') {
+      reason = (
+        <>
+          <LostBadge lostAt={d.lostAt} />
+          {reason ? <> {reason}</> : null}
+        </>
+      );
+    }
     return { p, reason };
   };
 

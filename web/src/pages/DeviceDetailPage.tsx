@@ -17,6 +17,9 @@ import {
   getDeviceState,
   capabilityWaitText,
   listCommandHistory,
+  markFound,
+  markLost,
+  NOT_LOST,
   queueCommand,
   syncConfigApps,
   type CommandHistoryItem,
@@ -64,12 +67,14 @@ import {
 import {
   ActionDialog,
   ConfigPanel,
+  DialogTarget,
   REMOTE_ACTIONS_ID,
   RemoteActions,
   TEMPLATE,
   type KioskReturnOffer,
 } from './DeviceDetailControl';
 import { DeviceKioskBackground } from './configurations/KioskBackground';
+import { LostBadge, LostBanner, MarkLostDialog, lostMessages, lostValueMessages } from './DeviceLost';
 import { ActivityTab, LocationTab, TelemetryTab } from './DeviceDetailTabs';
 import { AppsTab, useAppScan } from './DeviceDetailApps';
 import { ConfiguredKioskDialog, DeviceKioskDialog } from './DeviceKioskDialog';
@@ -341,6 +346,9 @@ export function DeviceDetailPage() {
   const [dialogSeq, setDialogSeq] = useState(0);
   // The custom kiosk dialog loads the library and the theme when it mounts: it mounts on its own openings only.
   const [kioskSeq, setKioskSeq] = useState(0);
+  // Mark as lost: open, and a fresh dialog (its own inputs) per opening.
+  const [lostOpen, setLostOpen] = useState(false);
+  const [lostSeq, setLostSeq] = useState(0);
   const shownDialog = useStickyValue(dialog);
   const [powerRequested, setPowerRequested] = useState<string | null>(null);
   const [locationRequested, setLocationRequested] = useState<string | null>(null);
@@ -710,6 +718,51 @@ export function DeviceDetailPage() {
     }
   }
 
+  /** "N commands sent." for what Mark as lost or found queued. */
+  const sentText = (queued: string[] | undefined) => intl.formatMessage(lostValueMessages.queued, { count: queued?.length ?? 0 });
+
+  /** Says when the device has no live connection, so it gets what was just queued at its next check-in. */
+  async function nudge() {
+    if (!number) return;
+    const res = await forceSync(number).catch(() => undefined);
+    if (res?.connected === false) toast.push('warn', ...notConnected(number, 'command'));
+  }
+
+  /** Mark as lost: the server records it and queues the steps the device takes; the page shows the mark at once. */
+  async function sendLost(message: string, ring: boolean) {
+    if (!number) return;
+    setBusy(true);
+    try {
+      const res = await markLost(number, message, ring);
+      setDevice((d) => (d ? { ...d, lostAt: res.lostAt ?? Date.now(), lostBy: res.lostBy } : d));
+      setLostOpen(false);
+      toast.push('ok', intl.formatMessage(lostMessages.marked), sentText(res.queued));
+      await nudge();
+      refresh();
+    } catch (e) {
+      toast.push('err', intl.formatMessage(lostMessages.markFailed), commandErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendFound() {
+    if (!number) return;
+    setBusy(true);
+    try {
+      const res = await markFound(number);
+      setDevice((d) => (d ? { ...d, lostAt: undefined, lostBy: undefined } : d));
+      toast.push('ok', intl.formatMessage(lostMessages.found), sentText(res.queued));
+      await nudge();
+      refresh();
+    } catch (e) {
+      const detail = e instanceof Error && e.message === NOT_LOST ? intl.formatMessage(lostMessages.notLost) : commandErrorText(e);
+      toast.push('err', intl.formatMessage(lostMessages.foundFailed), detail);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /**
    * Queue a command, toast the outcome, nudge the device and refresh. Resolves to whether it was queued. `onQueued`
    * runs as soon as the server has the command, before the nudge, which can take a while.
@@ -805,6 +858,8 @@ export function DeviceDetailPage() {
   const presence = device ? presenceOf(lastSeen, issue !== null, now, device.wipedAt) : 'offline';
   // It erased itself, so no command reaches it: the page's own ones are greyed out (extensions' tabs decide theirs).
   const wiped = presence === 'wiped';
+  // Wiped wins: the device erased itself, so it can't be found again under this record.
+  const lostAt = !wiped ? device?.lostAt : undefined;
 
   const kind = deriveDeviceKind({
     ...kindInputFromTelemetry(tele),
@@ -1097,6 +1152,14 @@ export function DeviceDetailPage() {
                 locationUnknown={!locationRequested && hasLocationCommand}
                 doNotTrack={doNotTrack}
                 agentVersion={ds?.agentVersion}
+                onMarkLost={
+                  lostAt == null
+                    ? () => {
+                        setLostSeq((n) => n + 1);
+                        setLostOpen(true);
+                      }
+                    : undefined
+                }
               />
             ) : null}
             {/* Activity owns the command history (I12); a quiet way there. */}
@@ -1146,6 +1209,14 @@ export function DeviceDetailPage() {
           history.
         </Callout>
       ) : null}
+      {lostAt != null ? (
+        <LostBanner
+          device={{ lostAt, lostBy: device.lostBy }}
+          busy={busy}
+          onFound={canEdit ? () => void sendFound() : undefined}
+          onWipe={canEdit ? () => runAction(TEMPLATE.wipe) : undefined}
+        />
+      ) : null}
 
       {/* Left: the identity card (status, name, quick actions) over the facts rail; right: the tabs. In the document
           (and on phones) the order is identity, tabs, facts. */}
@@ -1158,6 +1229,7 @@ export function DeviceDetailPage() {
                   <StatusText variant="meta" status={presence} />
                 </span>
               </Tooltip>
+              {lostAt != null ? <LostBadge lostAt={lostAt} /> : null}
               {reasonText ? <span className="v2-visually-hidden">: {reasonText}</span> : null}
               <span aria-hidden="true">·</span>
               <span>
@@ -1276,6 +1348,16 @@ export function DeviceDetailPage() {
           onSend={(values) => {
             if (dialog) void send(dialog, values);
           }}
+        />
+      ) : null}
+      {lostSeq > 0 ? (
+        <MarkLostDialog
+          key={`lost-${lostSeq}`}
+          open={lostOpen}
+          target={<DialogTarget device={device} />}
+          busy={busy}
+          onCancel={() => setLostOpen(false)}
+          onSend={(message, ring) => void sendLost(message, ring)}
         />
       ) : null}
       {kioskSeq > 0 ? (

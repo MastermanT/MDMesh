@@ -363,6 +363,29 @@ export async function retryConfigApply(
   };
 }
 
+/** The server's answer when Mark as found is sent for a device that isn't marked lost. */
+export const NOT_LOST = 'error.agent.device.notLost';
+
+/**
+ * Mark as lost (AgentAdminResource.markLost): the server records when and by whom, and queues lock, the lock-screen
+ * `message`, Always-on, Accurate location and, when `ring`, a ring; `queued` lists the types the device takes.
+ */
+export async function markLost(
+  deviceId: number | string,
+  message: string,
+  ring: boolean,
+): Promise<{ lostAt?: number; lostBy?: string; queued: string[] }> {
+  return apiClient.post<{ lostAt?: number; lostBy?: string; queued: string[] }>(
+    `/private/agent/v1/devices/${deviceId}/lost`,
+    { message, ring },
+  );
+}
+
+/** Mark as found: clears the mark and the lock-screen message, and puts connectivity and location back on the configuration. */
+export async function markFound(deviceId: number | string): Promise<{ queued: string[] }> {
+  return apiClient.post<{ queued: string[] }>(`/private/agent/v1/devices/${deviceId}/found`, {});
+}
+
 /**
  * Queue app.install for the device's configuration apps marked action=install. `failed`: apps that got no install
  * command (recorded as failed with the reason, or logged on the server); older servers don't send it.
