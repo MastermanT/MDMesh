@@ -323,6 +323,9 @@
   "devices.lost.message": {
     "defaultMessage": "Lock-screen message"
   },
+  "devices.lost.newPin": {
+    "defaultMessage": "New PIN (4 to 16 digits)"
+  },
   "devices.lost.notLost": {
     "defaultMessage": "The device isn’t marked lost. Reload the page."
   },
@@ -353,7 +356,7 @@
     "description": "Mark as found: set a new random PIN"
   },
   "devices.lost.pinNewHelp": {
-    "defaultMessage": "The device gets a new random PIN, which you can reveal here. The old one stops working."
+    "defaultMessage": "The device gets the PIN you type, for example one its user picks. The server doesn’t keep it, so Reveal PIN goes away. The old one stops working."
   },
   "devices.lost.pinRemove": {
     "defaultMessage": "Remove",

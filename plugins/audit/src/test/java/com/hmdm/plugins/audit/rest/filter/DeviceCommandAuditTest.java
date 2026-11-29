@@ -92,6 +92,15 @@ public class DeviceCommandAuditTest {
     }
 
     @Test
+    public void markingFoundKeepsThePinChoiceButNotATypedPin() throws IOException, ServletException {
+        AuditLogRecord record = audit("/rest/private/agent/v1/devices/h0001/found",
+                "{\"pinChoice\":\"new\",\"newPin\":\"97531\"}");
+        assertTrue(record.getPayload(), record.getPayload().contains("\"pinChoice\":\"new\""));
+        assertFalse(record.getPayload(), record.getPayload().contains("97531"));
+        assertFalse(record.toLogString(), record.toLogString().contains("97531"));
+    }
+
+    @Test
     public void auditsRevealingTheLostModePinWithoutThePin() throws IOException, ServletException {
         assertEquals(Optional.of(ResourceAuditInfo.REVEAL_LOST_PIN),
                 ResourceAuditInfo.findAuditInfo("POST", "/rest/private/agent/v1/devices/h0001/lostPin"));

@@ -9,7 +9,7 @@ import {
   type MessageDescriptor,
   type PrimitiveType,
 } from 'react-intl';
-import { revealLostPin, type LostPinChoice } from '../api/commands';
+import { revealLostPin, TYPED_PIN, type LostPinChoice } from '../api/commands';
 import type { DeviceView } from '../api/devices';
 import {
   Badge,
@@ -22,6 +22,7 @@ import {
   IconFactoryReset,
   IconKey,
   IconPin,
+  Input,
   Modal,
   Segmented,
   Textarea,
@@ -81,8 +82,10 @@ export const lostMessages = defineMessages({
   },
   pinNewHelp: {
     id: 'devices.lost.pinNewHelp',
-    defaultMessage: 'The device gets a new random PIN, which you can reveal here. The old one stops working.',
+    defaultMessage:
+      'The device gets the PIN you type, for example one its user picks. The server doesn’t keep it, so Reveal PIN goes away. The old one stops working.',
   },
+  newPin: { id: 'devices.lost.newPin', defaultMessage: 'New PIN (4 to 16 digits)' },
   pinRemoveHelp: {
     id: 'devices.lost.pinRemoveHelp',
     defaultMessage: 'The device has no screen lock afterwards, also if it had its own before it was lost.',
@@ -329,12 +332,15 @@ export function MarkFoundDialog({
   target: ReactNode;
   busy: boolean;
   onCancel: () => void;
-  onSend: (pin: LostPinChoice) => void;
+  onSend: (pin: LostPinChoice, newPin?: string) => void;
 }) {
   const intl = useIntl();
   const labelId = useId();
   const helpId = useId();
+  const formId = useId();
   const [choice, setChoice] = useState<LostPinChoice>('keep');
+  const [newPin, setNewPin] = useState('');
+  const canSend = choice !== 'new' || TYPED_PIN.test(newPin);
   return (
     <Modal
       open={open}
@@ -347,14 +353,21 @@ export function MarkFoundDialog({
           <Button size="lg" disabled={busy} onClick={onCancel}>
             <FormattedMessage {...lostMessages.cancel} />
           </Button>
-          <Button size="lg" variant="primary" disabled={busy} onClick={() => open && onSend(choice)}>
+          <Button size="lg" variant="primary" disabled={busy || !canSend} form={formId} type="submit">
             <FormattedMessage {...lostMessages.markFound} />
           </Button>
         </>
       }
     >
       {target}
-      <div className="v2-device-actionform">
+      <form
+        id={formId}
+        className="v2-device-actionform"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (open && !busy && canSend) onSend(choice, choice === 'new' ? newPin : undefined);
+        }}
+      >
         <span id={labelId} className="v2-field__label">
           <FormattedMessage {...lostMessages.pinChoice} />
         </span>
@@ -372,7 +385,19 @@ export function MarkFoundDialog({
         <p id={helpId} className="v2-device-lostpin__status">
           <FormattedMessage {...PIN_HELP[choice]} />
         </p>
-      </div>
+        {choice === 'new' ? (
+          <Field label={intl.formatMessage(lostMessages.newPin)}>
+            <Input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={16}
+              value={newPin}
+              onChange={(e) => setNewPin(e.target.value.replace(/[^0-9]/g, ''))}
+            />
+          </Field>
+        ) : null}
+      </form>
     </Modal>
   );
 }

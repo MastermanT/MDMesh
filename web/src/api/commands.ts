@@ -401,15 +401,22 @@ export async function markLost(
 /** What Mark as found does with the PIN Lost mode set: keep it (still revealable), set a new one, or remove it. */
 export type LostPinChoice = 'keep' | 'new' | 'remove';
 
+/** A PIN an editor types (Mark as found's New PIN): 4 to 16 digits, as the server takes. */
+export const TYPED_PIN = /^[0-9]{4,16}$/;
+
 /**
  * Mark as found: clears the mark and the lock-screen message, puts connectivity and location back on the configuration,
- * and does `pin` with the Lost mode PIN.
+ * and does `pinChoice` with the Lost mode PIN; for `new`, `newPin` is sent to the device and never stored.
  */
 export async function markFound(
   deviceId: number | string,
-  pin: LostPinChoice = 'keep',
+  pinChoice: LostPinChoice = 'keep',
+  newPin?: string,
 ): Promise<{ queued: string[]; pinSet?: boolean }> {
-  return apiClient.post<{ queued: string[]; pinSet?: boolean }>(`/private/agent/v1/devices/${deviceId}/found`, { pin });
+  return apiClient.post<{ queued: string[]; pinSet?: boolean }>(
+    `/private/agent/v1/devices/${deviceId}/found`,
+    pinChoice === 'new' ? { pinChoice, newPin } : { pinChoice },
+  );
 }
 
 /** The server's answer when there is no Lost mode PIN to reveal. */
