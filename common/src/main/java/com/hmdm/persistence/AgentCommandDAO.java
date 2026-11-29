@@ -273,6 +273,16 @@ public class AgentCommandDAO {
         deviceMapper.clearLost(deviceNumber);
     }
 
+    /** Store the screen-lock PIN Lost mode set on the device; null clears it. */
+    public void setLostPin(String deviceNumber, String pin) {
+        deviceMapper.setLostPin(deviceNumber, pin);
+    }
+
+    /** The stored Lost mode PIN, null when none. */
+    public String getLostPin(String deviceNumber) {
+        return deviceMapper.getLostPin(deviceNumber);
+    }
+
     /** Persist the reported Android version into infojson so the device list can show it. */
     public void updateAndroidVersion(String deviceNumber, String androidVersion) {
         deviceMapper.updateAndroidVersion(deviceNumber, androidVersion);

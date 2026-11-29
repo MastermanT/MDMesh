@@ -187,6 +187,11 @@ public class DeviceView {
         return device.getLostBy();
     }
 
+    @ApiModelProperty("True when Lost mode set a screen-lock PIN an editor can reveal; absent otherwise. Never the PIN")
+    public Boolean getLostPinSet() {
+        return device.isLostPinSet() ? Boolean.TRUE : null;
+    }
+
     @ApiModelProperty("Device serial number")
     public String getSerial() {
         return device.getSerial();

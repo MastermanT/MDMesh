@@ -3388,4 +3388,12 @@
         <rollback>ALTER TABLE devices DROP COLUMN lostBy; ALTER TABLE devices DROP COLUMN lostAt;</rollback>
     </changeSet>
 
+    <changeSet id="26.11.29-devices-lostPin" author="MastermanT" context="common">
+        <comment>Column,new: devices#lostPin, the screen-lock PIN Lost mode set on the device (device.passcodeReset), so an
+            editor can reveal it on the device page (audited). NULL = Lost mode set no PIN, or it was removed or replaced
+            since (Mark as found, or a passcode reset sent from the console).</comment>
+        <sql>ALTER TABLE devices ADD COLUMN lostPin VARCHAR(12);</sql>
+        <rollback>ALTER TABLE devices DROP COLUMN lostPin;</rollback>
+    </changeSet>
+
 </databaseChangeLog>

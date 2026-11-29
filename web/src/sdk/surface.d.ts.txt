@@ -217,6 +217,7 @@ export interface DeviceView {
     wipedAt?: number;
     lostAt?: number;
     lostBy?: string;
+    lostPinSet?: boolean;
 }
 
 // ---- api/telemetry ----

@@ -85,7 +85,8 @@ public class AuditBodyMaskingTest {
     /** Rules that store no body: it is mostly secret, or there is none. */
     private static final Set<ResourceAuditInfo> NO_BODY = EnumSet.of(
             ResourceAuditInfo.PASSWORD_RESET_BY_LINK, ResourceAuditInfo.DEVICE_PASSWORD_RESET,
-            ResourceAuditInfo.DEVICE_FACTORY_RESET, ResourceAuditInfo.REVOKE_ENROLL_TOKENS);
+            ResourceAuditInfo.DEVICE_FACTORY_RESET, ResourceAuditInfo.REVOKE_ENROLL_TOKENS,
+            ResourceAuditInfo.REVEAL_LOST_PIN);
 
     private static void route(ResourceAuditInfo rule, String method, String uri) {
         ROUTES.put(rule, new String[]{method, uri});

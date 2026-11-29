@@ -87,6 +87,8 @@ public enum ResourceAuditInfo {
     // The body (the lock-screen message, whether to ring) is saved.
     MARK_DEVICE_LOST("POST", Pattern.compile("/rest/private/agent/v1/devices/[^/]+/lost/?"), "plugin.audit.action.device.lost", true, false, true),
     MARK_DEVICE_FOUND("POST", Pattern.compile("/rest/private/agent/v1/devices/[^/]+/found/?"), "plugin.audit.action.device.found", true, false, true),
+    // Who saw the Lost mode PIN, and when. No body; the response, which holds the PIN, is never saved.
+    REVEAL_LOST_PIN("POST", Pattern.compile("/rest/private/agent/v1/devices/[^/]+/lostPin/?"), "plugin.audit.action.device.lost.pin", false, false, true),
     // The request (configuration, devices, validity) is saved; the response, which holds the code, never is.
     MINT_ENROLL_TOKEN("POST", "/rest/private/agent/v1/token", true, "plugin.audit.action.enroll.token.mint", true, true),
     REVOKE_ENROLL_TOKENS("POST", "/rest/private/agent/v1/token/revoke-all", true, "plugin.audit.action.enroll.token.revoke.all", false, true),

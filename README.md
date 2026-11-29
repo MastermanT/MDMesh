@@ -74,8 +74,8 @@ APK.
 - **Remote actions:** send an alert or a lock-screen message, ring, lock, reboot, enter or exit kiosk mode, reset the
   passcode or factory-reset a device. Passcode reset and factory reset ask you to confirm. An alert that can't show,
   because notifications are off on the device, is reported as failed.
-- **Lost mode:** one confirmation locks a lost device, shows your message on its lock screen, keeps it connected and
-  locating, and can ring it. The server keeps its locations even when its configuration says Do not track. The device
+- **Lost mode:** one confirmation sets a new screen-lock PIN on a lost device (revealed on its page), locks it, shows
+  your message on its lock screen, keeps it connected and locating, and can ring it. The server keeps its locations even when its configuration says Do not track. The device
   shows as **Lost** until you mark it found, which puts it back on its configuration; Wipe stays a separate step
   ([details](docs/CONFIGURATIONS.md#lost-mode)).
 - **Connectivity:** by default the agent keeps its live connection only while the screen is on or the device is

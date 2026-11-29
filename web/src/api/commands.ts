@@ -374,16 +374,41 @@ export async function markLost(
   deviceId: number | string,
   message: string,
   ring: boolean,
-): Promise<{ lostAt?: number; lostBy?: string; queued: string[] }> {
-  return apiClient.post<{ lostAt?: number; lostBy?: string; queued: string[] }>(
+): Promise<{ lostAt?: number; lostBy?: string; queued: string[]; pinSet?: boolean }> {
+  return apiClient.post<{ lostAt?: number; lostBy?: string; queued: string[]; pinSet?: boolean }>(
     `/private/agent/v1/devices/${deviceId}/lost`,
     { message, ring },
   );
 }
 
-/** Mark as found: clears the mark and the lock-screen message, and puts connectivity and location back on the configuration. */
-export async function markFound(deviceId: number | string): Promise<{ queued: string[] }> {
-  return apiClient.post<{ queued: string[] }>(`/private/agent/v1/devices/${deviceId}/found`, {});
+/** What Mark as found does with the PIN Lost mode set: keep it (still revealable), set a new one, or remove it. */
+export type LostPinChoice = 'keep' | 'new' | 'remove';
+
+/**
+ * Mark as found: clears the mark and the lock-screen message, puts connectivity and location back on the configuration,
+ * and does `pin` with the Lost mode PIN.
+ */
+export async function markFound(
+  deviceId: number | string,
+  pin: LostPinChoice = 'keep',
+): Promise<{ queued: string[]; pinSet?: boolean }> {
+  return apiClient.post<{ queued: string[]; pinSet?: boolean }>(`/private/agent/v1/devices/${deviceId}/found`, { pin });
+}
+
+/** The server's answer when there is no Lost mode PIN to reveal. */
+export const NO_LOST_PIN = 'error.agent.device.noLostPin';
+
+/**
+ * The PIN Lost mode set on the device (a POST: the audit log records each reveal), with the status and detail of the
+ * device's latest passcode reset, so the page can say whether the device took it.
+ */
+export async function revealLostPin(
+  deviceId: number | string,
+): Promise<{ pin: string; status?: string | null; detail?: string | null }> {
+  return apiClient.post<{ pin: string; status?: string | null; detail?: string | null }>(
+    `/private/agent/v1/devices/${deviceId}/lostPin`,
+    {},
+  );
 }
 
 /**

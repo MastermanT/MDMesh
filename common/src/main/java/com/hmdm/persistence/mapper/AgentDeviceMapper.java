@@ -142,6 +142,14 @@ public interface AgentDeviceMapper {
     @Update({"UPDATE devices SET lostAt = NULL, lostBy = NULL WHERE number = #{deviceNumber}"})
     void clearLost(@Param("deviceNumber") String deviceNumber);
 
+    /** The screen-lock PIN Lost mode set on the device; null clears it. */
+    @Update({"UPDATE devices SET lostPin = #{pin} WHERE number = #{deviceNumber}"})
+    void setLostPin(@Param("deviceNumber") String deviceNumber, @Param("pin") String pin);
+
+    /** The stored Lost mode PIN, null when none: read only to reveal it. */
+    @Select({"SELECT lostPin FROM devices WHERE number = #{deviceNumber}"})
+    String getLostPin(@Param("deviceNumber") String deviceNumber);
+
     @Update({"UPDATE devices SET hardwareid = #{hardwareId} WHERE number = #{deviceNumber}"})
     void updateHardwareId(@Param("deviceNumber") String deviceNumber,
                           @Param("hardwareId") String hardwareId);

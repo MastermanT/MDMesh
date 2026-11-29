@@ -23,6 +23,7 @@ import {
   queueCommand,
   syncConfigApps,
   type CommandHistoryItem,
+  type LostPinChoice,
   type CommandTemplateExt,
   type DeviceState,
   type QueueCommandRequest,
@@ -74,7 +75,16 @@ import {
   type KioskReturnOffer,
 } from './DeviceDetailControl';
 import { DeviceKioskBackground } from './configurations/KioskBackground';
-import { LostBadge, LostBanner, MarkLostDialog, lostMessages, lostValueMessages } from './DeviceLost';
+import {
+  LostBadge,
+  LostBanner,
+  LostPin,
+  LostPinCallout,
+  MarkFoundDialog,
+  MarkLostDialog,
+  lostMessages,
+  lostValueMessages,
+} from './DeviceLost';
 import { ActivityTab, LocationTab, TelemetryTab } from './DeviceDetailTabs';
 import { AppsTab, useAppScan } from './DeviceDetailApps';
 import { ConfiguredKioskDialog, DeviceKioskDialog } from './DeviceKioskDialog';
@@ -349,6 +359,9 @@ export function DeviceDetailPage() {
   // Mark as lost: open, and a fresh dialog (its own inputs) per opening.
   const [lostOpen, setLostOpen] = useState(false);
   const [lostSeq, setLostSeq] = useState(0);
+  // Mark as found's PIN choice, for a device with a Lost mode PIN.
+  const [foundOpen, setFoundOpen] = useState(false);
+  const [foundSeq, setFoundSeq] = useState(0);
   const shownDialog = useStickyValue(dialog);
   const [powerRequested, setPowerRequested] = useState<string | null>(null);
   const [locationRequested, setLocationRequested] = useState<string | null>(null);
@@ -734,7 +747,9 @@ export function DeviceDetailPage() {
     setBusy(true);
     try {
       const res = await markLost(number, message, ring);
-      setDevice((d) => (d ? { ...d, lostAt: res.lostAt ?? Date.now(), lostBy: res.lostBy } : d));
+      setDevice((d) =>
+        d ? { ...d, lostAt: res.lostAt ?? Date.now(), lostBy: res.lostBy, lostPinSet: res.pinSet || d.lostPinSet } : d,
+      );
       setLostOpen(false);
       toast.push('ok', intl.formatMessage(lostMessages.marked), sentText(res.queued));
       await nudge();
@@ -746,12 +761,13 @@ export function DeviceDetailPage() {
     }
   }
 
-  async function sendFound() {
+  async function sendFound(pin: LostPinChoice = 'keep') {
     if (!number) return;
     setBusy(true);
     try {
-      const res = await markFound(number);
-      setDevice((d) => (d ? { ...d, lostAt: undefined, lostBy: undefined } : d));
+      const res = await markFound(number, pin);
+      setDevice((d) => (d ? { ...d, lostAt: undefined, lostBy: undefined, lostPinSet: res.pinSet ?? d.lostPinSet } : d));
+      setFoundOpen(false);
       toast.push('ok', intl.formatMessage(lostMessages.found), sentText(res.queued));
       await nudge();
       refresh();
@@ -1213,10 +1229,21 @@ export function DeviceDetailPage() {
         <LostBanner
           device={{ lostAt, lostBy: device.lostBy }}
           busy={busy}
-          onFound={canEdit ? () => void sendFound() : undefined}
+          onFound={
+            canEdit
+              ? () => {
+                  if (!device.lostPinSet) return void sendFound();
+                  setFoundSeq((n) => n + 1);
+                  setFoundOpen(true);
+                }
+              : undefined
+          }
           onWipe={canEdit ? () => runAction(TEMPLATE.wipe) : undefined}
-        />
+        >
+          {canEdit && device.lostPinSet && number ? <LostPin deviceNumber={number} /> : null}
+        </LostBanner>
       ) : null}
+      {lostAt == null && !wiped && canEdit && device?.lostPinSet && number ? <LostPinCallout deviceNumber={number} /> : null}
 
       {/* Left: the identity card (status, name, quick actions) over the facts rail; right: the tabs. In the document
           (and on phones) the order is identity, tabs, facts. */}
@@ -1348,6 +1375,16 @@ export function DeviceDetailPage() {
           onSend={(values) => {
             if (dialog) void send(dialog, values);
           }}
+        />
+      ) : null}
+      {foundSeq > 0 ? (
+        <MarkFoundDialog
+          key={`found-${foundSeq}`}
+          open={foundOpen}
+          target={<DialogTarget device={device} />}
+          busy={busy}
+          onCancel={() => setFoundOpen(false)}
+          onSend={(pin) => void sendFound(pin)}
         />
       ) : null}
       {lostSeq > 0 ? (
