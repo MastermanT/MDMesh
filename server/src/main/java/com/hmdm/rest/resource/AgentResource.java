@@ -608,6 +608,10 @@ public class AgentResource {
                     stored.setPayload(claimed.getPayload());
                 }
                 commands.add(toWire(stored));
+                // A new screen-lock PIN is the device's now: the server doesn't keep it (a command is delivered once).
+                if (LostMode.PASSCODE_RESET.equalsIgnoreCase(stored.getType())) {
+                    commandDAO.clearPayload(stored.getId());
+                }
                 if (WIPE_COMMAND.equals(stored.getType())) {
                     commandDAO.markWiped(deviceNumber, now);
                     logger.info("Device {} received its wipe (command {}): marked wiped", deviceNumber, stored.getId());

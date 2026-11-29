@@ -770,9 +770,10 @@ public class AgentDeviceAccessTest {
                 sideEffects);
     }
 
-    private static com.hmdm.rest.json.LostFoundRequest found(String pin) {
+    private static com.hmdm.rest.json.LostFoundRequest found(String choice) {
         com.hmdm.rest.json.LostFoundRequest body = new com.hmdm.rest.json.LostFoundRequest();
-        body.setPin(pin);
+        body.setPinChoice(choice);
+        if ("new".equals(choice)) body.setNewPin("2468");
         return body;
     }
 
@@ -815,9 +816,8 @@ public class AgentDeviceAccessTest {
                 assertEquals(choice, "111111", lostPins.get(VISIBLE));
                 assertEquals(choice, "device.lockscreenMessage {\"message\":\"\"}", first);
             } else if ("new".equals(choice)) {
-                String pin = lostPins.get(VISIBLE);
-                assertTrue(String.valueOf(pin), pin != null && pin.matches("[0-9]{6}"));
-                assertEquals("device.passcodeReset {\"newPassword\":\"" + pin + "\"}", first);
+                assertNull("the typed PIN isn't kept, and the old one is forgotten", lostPins.get(VISIBLE));
+                assertEquals("device.passcodeReset {\"newPassword\":\"2468\"}", first);
             } else {
                 assertNull(lostPins.get(VISIBLE));
                 assertEquals("device.passcodeReset {\"newPassword\":\"\"}", first);
@@ -833,6 +833,20 @@ public class AgentDeviceAccessTest {
         assertEquals(Arrays.asList("device.lockscreenMessage {\"message\":\"\"} device.lockscreenMessage"),
                 insertedTypes());
         assertEquals("error.agent.command.invalid", resource.markFound(VISIBLE, found("forget")).getMessage());
+    }
+
+    @Test
+    public void aNewPinMustBeFourToSixteenDigits() {
+        caps = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
+        devices.get(VISIBLE).setLostAt(1000L);
+        lostPins.put(VISIBLE, "111111");
+        for (String bad : new String[]{null, "", "123", "12345678901234567", "12a4", " 1234"}) {
+            com.hmdm.rest.json.LostFoundRequest body = found("new");
+            body.setNewPin(bad);
+            assertEquals(String.valueOf(bad), "error.agent.command.invalid", resource.markFound(VISIBLE, body).getMessage());
+        }
+        assertEquals("nothing changed", Collections.emptyList(), sideEffects);
+        assertEquals("111111", lostPins.get(VISIBLE));
     }
 
     @Test

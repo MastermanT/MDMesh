@@ -33,6 +33,8 @@ public final class LostMode {
     public static final String PIN_REMOVE = "remove";
     /** Six digits, as the kiosk exit PIN's minimum: the lock screen's own lockouts make it slow to guess. */
     static final int PIN_DIGITS = 6;
+    /** A PIN an editor types for Mark as found's new PIN: 4 to 16 digits, as Android's own PIN screen takes. */
+    private static final java.util.regex.Pattern TYPED_PIN = java.util.regex.Pattern.compile("[0-9]{4,16}");
     /** A check-in sends the lost device's connectivity and location again at most this often. */
     static final long REQUEUE_AFTER_MS = 10L * 60L * 1000L;
     /** As the console's Ring. */
@@ -88,6 +90,11 @@ public final class LostMode {
     /** Sets {@code pin} as the device's screen lock; the empty string removes the screen lock. */
     public static AgentCommand passcode(String pin) {
         return command(PASSCODE_RESET, payload("newPassword", pin), PASSCODE_RESET);
+    }
+
+    /** Whether {@code pin} is a PIN an editor may type: 4 to 16 digits. */
+    public static boolean isTypedPin(String pin) {
+        return pin != null && TYPED_PIN.matcher(pin).matches();
     }
 
     /** Whether {@code choice} is one of Mark as found's PIN choices. */

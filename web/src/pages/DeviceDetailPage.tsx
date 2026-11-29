@@ -761,11 +761,11 @@ export function DeviceDetailPage() {
     }
   }
 
-  async function sendFound(pin: LostPinChoice = 'keep') {
+  async function sendFound(pin: LostPinChoice = 'keep', newPin?: string) {
     if (!number) return;
     setBusy(true);
     try {
-      const res = await markFound(number, pin);
+      const res = await markFound(number, pin, newPin);
       setDevice((d) => (d ? { ...d, lostAt: undefined, lostBy: undefined, lostPinSet: res.pinSet ?? d.lostPinSet } : d));
       setFoundOpen(false);
       toast.push('ok', intl.formatMessage(lostMessages.found), sentText(res.queued));
@@ -1384,7 +1384,7 @@ export function DeviceDetailPage() {
           target={<DialogTarget device={device} />}
           busy={busy}
           onCancel={() => setFoundOpen(false)}
-          onSend={(pin) => void sendFound(pin)}
+          onSend={(pin, newPin) => void sendFound(pin, newPin)}
         />
       ) : null}
       {lostSeq > 0 ? (

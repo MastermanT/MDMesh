@@ -70,7 +70,7 @@ describe('a lost device’s page', () => {
     expect(screen.getByText('2 commands sent.')).toBeTruthy();
     const sent = posts(fetch, '/agent/v1/devices/WH-2/found');
     expect(sent).toHaveLength(1);
-    expect(JSON.parse(String(sent[0][1]?.body))).toEqual({ pin: 'keep' });
+    expect(JSON.parse(String(sent[0][1]?.body))).toEqual({ pinChoice: 'keep' });
     expect(within(banner() ?? document.body).queryByRole('button', { name: 'Reveal PIN' })).toBeNull();
     await waitFor(() => expect(banner()).toBeNull(), LOAD);
     await settled();
@@ -120,7 +120,31 @@ describe('the Lost mode PIN', () => {
     expect(await screen.findByText('Marked as found', undefined, LOAD)).toBeTruthy();
     const sent = posts(fetch, '/agent/v1/devices/WH-3/found');
     expect(sent).toHaveLength(1);
-    expect(JSON.parse(String(sent[0][1]?.body))).toEqual({ pin: 'remove' });
+    expect(JSON.parse(String(sent[0][1]?.body))).toEqual({ pinChoice: 'remove' });
+    await settled();
+  }, SLOW);
+
+  it('sends a typed New PIN only once it is 4 to 16 digits', async () => {
+    const fetch = open('/devices/WH-3');
+    await waitFor(() => expect(banner()).not.toBeNull(), LOAD);
+    await settled();
+    fireEvent.click(within(banner() as HTMLElement).getByRole('button', { name: 'Mark as found' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Mark as found?' }));
+    fireEvent.click(within(dialog.getByRole('radiogroup', { name: 'Screen-lock PIN' })).getByRole('radio', { name: 'New PIN' }));
+    expect(dialog.getByText(/doesn’t keep it/)).toBeTruthy();
+    const send = dialog.getByRole('button', { name: 'Mark as found' });
+    const field = dialog.getByLabelText('New PIN (4 to 16 digits)') as HTMLInputElement;
+    expect(field.type).toBe('password');
+    fireEvent.change(field, { target: { value: '12a' } });
+    expect(field.value).toBe('12');
+    expect(send.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(field, { target: { value: '9753' } });
+    expect(send.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(send);
+
+    expect(await screen.findByText('Marked as found', undefined, LOAD)).toBeTruthy();
+    const sent = posts(fetch, '/agent/v1/devices/WH-3/found');
+    expect(JSON.parse(String(sent[0][1]?.body))).toEqual({ pinChoice: 'new', newPin: '9753' });
     await settled();
   }, SLOW);
 

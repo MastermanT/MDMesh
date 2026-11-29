@@ -89,8 +89,10 @@ Each step is sent only if the device's agent supports it. **Reveal PIN** on the 
 device took it, for an editor (`edit_devices`); every reveal is in the audit log, the PIN never is. **Mark as found**,
 on the banner, clears the message, sends the configuration's Connectivity (Battery-saver when not managed) and
 Location reporting again, and asks what happens to the PIN: **Keep** (it stays on the device, and **Reveal PIN** stays
-on its page), **New PIN**, or **Remove** (no screen lock, also on a device that had its own before). A passcode reset
-sent from **Remote actions** replaces the PIN, and it can't be revealed any more. **Wipe** on the banner opens the
+on its page), **New PIN** (one you type, 4 to 16 digits, for example one the user picks: it goes to the device only,
+the server doesn't keep it, and **Reveal PIN** goes away), or **Remove** (no screen lock, also on a device that had its
+own before). A passcode reset sent from **Remote actions** replaces the PIN, and it can't be revealed any more. The
+server drops the PIN of any passcode reset from its command list once the device has picked it up. **Wipe** on the banner opens the
 usual factory reset confirmation. Both actions are in the audit log, with who did them.
 
 The PIN needs the agent's reset-password token, which it registers when it is enrolled. On a device that already had

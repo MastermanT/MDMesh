@@ -500,9 +500,10 @@ public class AgentAdminResource {
     // =================================================================================================================
     @ApiOperation(value = "Mark device as found", notes = "Ends Lost mode: clears the mark, and queues, each only if the "
             + "device advertises it, device.lockscreenMessage with an empty message, and device.powerMode and "
-            + "device.locationMode back to what the device's configuration sets. `pin` says what happens to the PIN Lost "
-            + "mode set: keep (the default: it stays on the device and can still be revealed), new (a new random PIN), "
-            + "or remove (no screen lock). A device that isn't marked lost is refused (error.agent.device.notLost). "
+            + "device.locationMode back to what the device's configuration sets. `pinChoice` says what happens to the PIN "
+            + "Lost mode set: keep (the default: it stays on the device and can still be revealed), new (`newPin`, 4 to 16 "
+            + "digits the editor typed: sent to the device, never stored, and the stored PIN is forgotten), or remove (no "
+            + "screen lock). A device that isn't marked lost is refused (error.agent.device.notLost). "
             + "Answers {queued: [types], pinSet}.")
     @POST
     @Path("/devices/{deviceId}/found")
@@ -512,8 +513,8 @@ public class AgentAdminResource {
         if (!canEditDevices("mark device as found")) {
             return Response.PERMISSION_DENIED();
         }
-        String choice = body == null || body.getPin() == null ? LostMode.PIN_KEEP : body.getPin();
-        if (!LostMode.isPinChoice(choice)) {
+        String choice = body == null || body.getPinChoice() == null ? LostMode.PIN_KEEP : body.getPinChoice();
+        if (!LostMode.isPinChoice(choice) || (LostMode.PIN_NEW.equals(choice) && !LostMode.isTypedPin(body.getNewPin()))) {
             return Response.ERROR("error.agent.command.invalid");
         }
         if (!SecurityContext.get().getCurrentCustomerId().isPresent()) {
@@ -539,8 +540,9 @@ public class AgentAdminResource {
         boolean changePin = pin != null && !LostMode.PIN_KEEP.equals(choice)
                 && AgentCapabilityTokens.isAllowed(LostMode.PASSCODE_RESET, tokens);
         if (changePin) {
-            pin = LostMode.PIN_NEW.equals(choice) ? LostMode.newPin() : null;
-            commands.add(0, LostMode.passcode(pin == null ? "" : pin));
+            // The typed PIN only goes to the device: the server forgets the one it kept.
+            commands.add(0, LostMode.passcode(LostMode.PIN_NEW.equals(choice) ? body.getNewPin() : ""));
+            pin = null;
         }
         List<String> queued;
         try {

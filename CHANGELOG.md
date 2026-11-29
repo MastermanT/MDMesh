@@ -25,7 +25,9 @@ New
   lock-screen message, switches it to Always-on and Accurate location, and can ring it. **Reveal PIN** on its page
   shows the PIN. While lost, the server keeps its locations even under Do not track, and Devices shows a red **Lost**
   badge with since when and by whom. **Mark as found** clears the message, puts connectivity and location back to the
-  configuration's, and keeps, replaces or removes the PIN. Each action and each reveal is in the audit log (#268).
+  configuration's, and keeps the PIN, sets one you type (not kept on the server), or removes it. Each action and each
+  reveal is in the audit log (#268).
+- A passcode reset's new PIN is no longer kept in the server's command list once the device has picked it up.
 
 New
 - Switching Bluetooth or USB storage from Block to Not managed now lifts the block on agent 0.7.0. On older agents,

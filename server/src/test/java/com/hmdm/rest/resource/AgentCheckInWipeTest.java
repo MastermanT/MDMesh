@@ -79,9 +79,11 @@ public class AgentCheckInWipeTest {
                 c.setDeviceNumber(DEVICE);
                 c.setType(pendingType);
                 c.setStatus("pending");
+                if ("device.passcodeReset".equals(pendingType)) c.setPayload("{\"newPassword\":\"2468\"}");
                 return c;
             }
             @Override public void markWiped(String n, long at) { calls.add("markWiped:" + n); }
+            @Override public void clearPayload(Integer id) { calls.add("clearPayload:" + id); }
             @Override public boolean clearWipedForCommand(String n, Integer id) {
                 calls.add("clearWipedForCommand:" + id);
                 return true;
@@ -130,6 +132,15 @@ public class AgentCheckInWipeTest {
         pendingType = "device.wipe";
         assertEquals(1, checkIn().size());
         assertEquals(Collections.singletonList("markWiped:" + DEVICE), calls);
+    }
+
+    @Test
+    public void deliveringAPasscodeResetDropsItsPinFromTheServer() {
+        pendingType = "device.passcodeReset";
+        List<com.hmdm.rest.json.agent.AgentCommand> sent = checkIn();
+        assertEquals(1, sent.size());
+        assertTrue("the device still gets the PIN", String.valueOf(sent.get(0).getPayload()).contains("2468"));
+        assertEquals(Collections.singletonList("clearPayload:9"), calls);
     }
 
     @Test
