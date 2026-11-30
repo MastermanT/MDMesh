@@ -136,7 +136,10 @@ export function LostBadge({ lostAt }: { lostAt: number }) {
   );
 }
 
-/** The device page's banner for a lost device: since when and by whom, with Mark as found and Wipe for an editor. */
+/**
+ * The device page's banner for a lost device: since when and by whom, with Mark as found and Wipe for an editor, and
+ * Reveal PIN at the right end of the same row.
+ */
 export function LostBanner({
   device,
   busy,
@@ -149,7 +152,7 @@ export function LostBanner({
   /** Absent for a role that can't send commands. */
   onFound?: () => void;
   onWipe?: () => void;
-  /** The Lost mode PIN's reveal ({@link LostPin}), when there is one. */
+  /** The Lost mode PIN's reveal ({@link LostPin}), when there is one: last in the actions row. */
   children?: ReactNode;
 }) {
   const time = timeOf(device.lostAt);
@@ -163,8 +166,7 @@ export function LostBanner({
         )}{' '}
         <FormattedMessage {...lostMessages.bannerHelp} />
       </p>
-      {children}
-      {onFound || onWipe ? (
+      {onFound || onWipe || children ? (
         <div className="v2-device-lost__actions">
           {onFound ? (
             <Button disabled={busy} onClick={onFound}>
@@ -176,6 +178,7 @@ export function LostBanner({
               <FormattedMessage {...lostMessages.wipe} />
             </Button>
           ) : null}
+          {children}
         </div>
       ) : null}
     </Callout>
@@ -258,7 +261,8 @@ function pinStatus(
 }
 
 /**
- * The PIN Lost mode set, hidden until Reveal PIN (each reveal is in the audit log), with whether the device took it.
+ * The PIN Lost mode set, hidden until Reveal PIN (each reveal is in the audit log), then shown right of the button
+ * (now Hide PIN) with whether the device took it.
  * Shown to an editor only: revealing needs edit_devices.
  */
 export function LostPin({ deviceNumber }: { deviceNumber: string }) {
@@ -282,6 +286,9 @@ export function LostPin({ deviceNumber }: { deviceNumber: string }) {
     <div className="v2-device-lostpin">
       {shown ? (
         <>
+          <Button icon={<IconEyeOff />} onClick={() => setShown(null)}>
+            <FormattedMessage {...lostMessages.hide} />
+          </Button>
           <span>
             <FormattedMessage {...lostMessages.pinLabel} />:{' '}
             <code className="v2-device-lostpin__pin" aria-label={intl.formatMessage(lostMessages.pinLabel)}>
@@ -289,12 +296,9 @@ export function LostPin({ deviceNumber }: { deviceNumber: string }) {
             </code>
           </span>
           {status ? <span className="v2-device-lostpin__status">{status}</span> : null}
-          <Button size="sm" icon={<IconEyeOff />} onClick={() => setShown(null)}>
-            <FormattedMessage {...lostMessages.hide} />
-          </Button>
         </>
       ) : (
-        <Button size="sm" icon={<IconEye />} disabled={busy} onClick={() => void reveal()}>
+        <Button icon={<IconEye />} disabled={busy} onClick={() => void reveal()}>
           <FormattedMessage {...lostMessages.reveal} />
         </Button>
       )}

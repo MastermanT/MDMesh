@@ -409,6 +409,10 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+/* A choice in an action form is as wide as its options, not the form. */
+.v2 .v2-device-actionform > .v2-seg {
+  align-self: flex-start;
+}
 
 /* ---- commands / events (Activity) ---- */
 .v2 .v2-device-meta {
@@ -637,15 +641,20 @@
   display: none;
 }
 
-/* Lost mode's banner: its actions under the text. */
+/* Lost mode's banner: its actions in one row under the text, the PIN's reveal at the right end. */
 .v2-device-lost__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
+.v2-device-lost__actions > .v2-device-lostpin {
+  margin-top: 0;
+  margin-left: auto;
+}
 
-/* Lost mode's PIN: hidden until revealed, then the digits, whether the device took it, and Hide. */
+/* Lost mode's PIN: hidden until revealed, then Hide, the digits and whether the device took it. */
 .v2-device-lostpin {
   display: flex;
   flex-wrap: wrap;
