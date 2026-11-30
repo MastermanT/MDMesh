@@ -6,11 +6,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.mdmesh.proto.DeviceAction
 import com.mdmesh.proto.LocationDto
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,10 +22,10 @@ import javax.inject.Singleton
 /**
  * Reads the device location for telemetry. Passive mode (default) returns the OS's freshest
  * last-known fix across providers — near-zero battery, no active GPS. Active mode requests one fresh
- * fix per call (API 30+), from GPS then network, waiting 5 s each (30 s for a first fix, at most every
- * 15 min), falling back to last-known, which keeps its own time. Off mode ("Do not track") returns null
- * without touching [LocationManager] at all. Never throws; returns null without a location permission,
- * with location services off, or when no fix is available.
+ * fix per call (also before Android 11, through LocationManagerCompat), from GPS then network, waiting 5 s each (30 s
+ * for a first fix, at most every 15 min), falling back to last-known, which keeps its own time. Off mode ("Do not
+ * track") returns null without touching [LocationManager] at all. Never throws; returns null without a location
+ * permission, with location services off, or when no fix is available.
  */
 @Singleton
 class LocationCollector @Inject constructor(
@@ -75,12 +74,12 @@ class LocationCollector @Inject constructor(
     }.getOrNull()
 
     /**
-     * A fresh fix (API 30+) from the enabled providers in turn, GPS then network, or null when none gives one. Indoors
-     * GPS often has no fix, and the network provider (Wi-Fi, cell) does (#335). The first provider gets the cold-start
-     * budget, which is only spent when there is a provider to wait on.
+     * A fresh fix from the enabled providers in turn, GPS then network, or null when none gives one. Indoors GPS often
+     * has no fix, and the network provider (Wi-Fi, cell) does (#335). The first provider gets the cold-start budget,
+     * which is only spent when there is a provider to wait on. Before Android 11 there's no getCurrentLocation, and
+     * last-known alone stays empty on a locked phone nothing else asks a location of (a lost one).
      */
     private fun freshFix(lm: LocationManager, hasCachedFix: Boolean): Location? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val providers = FRESH_FIX_PROVIDERS.filter { lm.isProviderEnabled(it) }
         val coldStart = providers.isNotEmpty() && !hasCachedFix && coldStarts.tryUse()
         return providers.withIndex().firstNotNullOfOrNull { (i, provider) ->
@@ -89,15 +88,15 @@ class LocationCollector @Inject constructor(
     }
 
     /** One fix from [provider] within [timeoutSeconds]; null on timeout or failure. */
-    @RequiresApi(Build.VERSION_CODES.R)
     @SuppressLint("MissingPermission") // gated by collect()'s hasPermission() check
     private fun currentFix(lm: LocationManager, provider: String, timeoutSeconds: Long): Location? = runCatching {
         val latch = CountDownLatch(1)
         val ref = AtomicReference<Location?>()
         val cancel = CancellationSignal()
         // Delivered on the binder thread, not the main executor: this thread blocks on the latch below, and must not
-        // depend on a thread that might be busy or be this one.
-        lm.getCurrentLocation(provider, cancel, Runnable::run) { loc ->
+        // depend on a thread that might be busy or be this one. (Before Android 11 the compat listens on the main
+        // looper, then hands the fix over here.)
+        LocationManagerCompat.getCurrentLocation(lm, provider, cancel, Runnable::run) { loc ->
             ref.set(loc); latch.countDown()
         }
         try {
