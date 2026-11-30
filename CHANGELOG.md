@@ -104,6 +104,9 @@ Fixes
 - Commands: when a device checks in twice at once, a command one check-in delivers is no longer marked failed by the
   other (an app install with no checksum, or a Return to configured kiosk whose configuration has kiosk off). It
   stays delivered, and the device's result shows when it reports one. Before, the device's real result was ignored.
+- Android 10 and older: Location reporting "GPS (fresh fix)", and Lost mode, now ask the device for a new location at
+  each check-in. Before, they only reported the location Android already had, so a locked phone that no app asked a
+  location of reported none. Needs the new agent.
 
 Under the hood
 - A new optional setting, `AGENT_ADDRESSES`, lists up to 2 addresses besides `BASE_URL` that devices may use to
