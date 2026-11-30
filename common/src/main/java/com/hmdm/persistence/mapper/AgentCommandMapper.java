@@ -57,7 +57,7 @@ public interface AgentCommandMapper {
     @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
     AgentCommand claimForDelivery(@Param("id") Integer id, @Param("deliveredAt") Long deliveredAt);
 
-    /** Drop a delivered command's payload (a passcode reset's new PIN): it is never sent again. */
+    /** Drop a delivered command's payload (a secret it carried): it is never sent again. */
     @Update({"UPDATE agentCommand SET payload = NULL WHERE id = #{id}"})
     void clearPayload(@Param("id") Integer id);
 
