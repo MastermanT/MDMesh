@@ -114,9 +114,13 @@ describe('the Lost mode PIN', () => {
     await waitFor(() => expect(banner()).not.toBeNull(), LOAD);
     await settled();
     expect(banner()?.textContent).not.toContain('482913');
-    fireEvent.click(within(banner() as HTMLElement).getByRole('button', { name: 'Reveal PIN' }));
-    expect(await within(banner() as HTMLElement).findByText('482913', undefined, LOAD)).toBeTruthy();
-    expect(banner()?.textContent).toContain('The device has this PIN.');
+    // One row: Mark as found, Wipe, then Reveal PIN last.
+    const row = (banner() as HTMLElement).querySelector<HTMLElement>('.v2-device-lost__actions') as HTMLElement;
+    const names = () => within(row).getAllByRole('button').map((b) => b.textContent);
+    expect(names()).toEqual(['Mark as found', 'Wipe', 'Reveal PIN']);
+    fireEvent.click(within(row).getByRole('button', { name: 'Reveal PIN' }));
+    expect(await within(row).findByText('482913', undefined, LOAD)).toBeTruthy();
+    expect(row.textContent).toMatch(/Hide PIN.*482913.*The device has this PIN\.$/);
     expect(posts(fetch, '/agent/v1/devices/WH-3/lostPin')).toHaveLength(1);
 
     fireEvent.click(within(banner() as HTMLElement).getByRole('button', { name: 'Hide PIN' }));
