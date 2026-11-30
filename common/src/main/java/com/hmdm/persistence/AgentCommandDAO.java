@@ -71,6 +71,11 @@ public class AgentCommandDAO {
         mapper.markResultWithTime(deviceNumber, commandId, status, detail, completedAt);
     }
 
+    /** Drop a delivered command's payload (a secret it carried), so the server doesn't keep it. */
+    public void clearPayload(Integer commandId) {
+        mapper.clearPayload(commandId);
+    }
+
     /**
      * The server refuses a command it has not handed out: 'failed' with {@code reason}. True when it was still pending
      * and is now failed; false when a concurrent check-in delivered it (or something else ended it) first.

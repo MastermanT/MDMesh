@@ -78,6 +78,8 @@ public class AgentResource {
 
     /** The factory reset. Delivering it marks the device wiped: it erases itself before it can report. */
     static final String WIPE_COMMAND = "device.wipe";
+    /** Carries a Wi-Fi password: its payload is dropped once delivered. */
+    static final String WIFI_SAVE_COMMAND = "wifi.save";
     // A wiped device never checks in again under its old identity, so one that does, this long after its wipe was
     // delivered, didn't erase itself. The grace covers a check-in the agent may still make before the reset starts.
     static final long WIPE_GRACE_MS = 5L * 60L * 1000L;
@@ -603,6 +605,10 @@ public class AgentResource {
                     stored.setPayload(claimed.getPayload());
                 }
                 commands.add(toWire(stored));
+                // A Wi-Fi password is the device's now: the server doesn't keep it (a command is delivered once).
+                if (WIFI_SAVE_COMMAND.equals(stored.getType())) {
+                    commandDAO.clearPayload(stored.getId());
+                }
                 if (WIPE_COMMAND.equals(stored.getType())) {
                     commandDAO.markWiped(deviceNumber, now);
                     logger.info("Device {} received its wipe (command {}): marked wiped", deviceNumber, stored.getId());

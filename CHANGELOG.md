@@ -124,7 +124,7 @@ Under the hood
   when another rule in the same configuration failed.
 - Agent protocol 1.13: the `wifi.list` command and the `wifiNetworks` device capability (additive).
 - Agent protocol 1.13: the `wifi.save` and `wifi.remove` commands and the `wifiNetworksEdit` device capability
-  (additive).
+  (additive). The server drops a `wifi.save` command's payload, with its password, once the device has it.
 
 ## v0.6.3 — 2026-12-07
 
