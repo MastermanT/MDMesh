@@ -138,7 +138,7 @@ export function LostBadge({ lostAt }: { lostAt: number }) {
 
 /**
  * The device page's banner for a lost device: since when and by whom, with Mark as found and Wipe for an editor, and
- * Reveal PIN at the right end of the same row.
+ * Reveal PIN after Wipe in the same row.
  */
 export function LostBanner({
   device,
