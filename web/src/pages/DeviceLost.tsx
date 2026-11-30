@@ -55,6 +55,11 @@ export const lostMessages = defineMessages({
     id: 'devices.lost.bannerHelp',
     defaultMessage: 'Its location is kept while it is lost, whatever its configuration says.',
   },
+  locationHint: {
+    id: 'devices.lost.locationHint',
+    defaultMessage: 'Lost mode reports an accurate (GPS) location, whatever the configuration says, until the device is marked as found.',
+    description: 'Under the device page’s Location control while the device is marked lost',
+  },
   markFound: { id: 'devices.lost.markFound', defaultMessage: 'Mark as found' },
   wipe: {
     id: 'devices.lost.wipe',

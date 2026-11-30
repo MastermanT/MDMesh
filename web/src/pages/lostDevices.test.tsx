@@ -84,6 +84,10 @@ describe('a lost device’s page', () => {
     expect(screen.queryByText('Not tracked')).toBeNull();
     expect(screen.getByText('No fix reported yet')).toBeTruthy();
     expect(screen.queryByText(/Location reporting: Do not track/)).toBeNull();
+    // Location shows Accurate (GPS), which Lost mode keeps until the device is found.
+    const location = screen.getByRole('radiogroup', { name: 'Location' });
+    expect(within(location).getByRole('radio', { name: 'Accurate' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(/Lost mode reports an accurate \(GPS\) location/)).toBeTruthy();
   }, SLOW);
 
   it('is not tracked once found, on a Do not track configuration', async () => {

@@ -496,6 +496,7 @@ export function RemoteActions({
   locationMode,
   locationPending,
   locationUnknown,
+  locationLost,
   doNotTrack,
   agentVersion,
   settling = false,
@@ -517,6 +518,8 @@ export function RemoteActions({
   locationPending: boolean;
   /** The current location mode can't be told (a device-level change was sent before; the agent doesn't report it). */
   locationUnknown: boolean;
+  /** The device is lost: Lost mode keeps it on Accurate (GPS) location until it is found. */
+  locationLost?: boolean;
   doNotTrack: boolean | null;
   /** The device's agent version, when reported: Clear PIN lockout needs CLEAR_PIN_LOCKOUT_AGENT. */
   agentVersion?: string | null;
@@ -649,9 +652,9 @@ export function RemoteActions({
           <span className="v2-device-actions__segctl">
             <Segmented<string>
               aria-labelledby={`${titleId}-loc`}
-              aria-describedby={doNotTrack || locationUnknown ? `${titleId}-lochint` : undefined}
+              aria-describedby={doNotTrack || locationUnknown || locationLost ? `${titleId}-lochint` : undefined}
               value={doNotTrack ? undefined : locationMode}
-              disabled={busy || doNotTrack === true}
+              disabled={busy || doNotTrack === true || locationLost}
               onChange={(v) => send(v === 'active' ? 'location-active' : 'location-passive')}
               options={[
                 { value: 'active', label: 'Accurate' },
@@ -660,7 +663,11 @@ export function RemoteActions({
             />
             {locationPending && !doNotTrack ? <span className="v2-device-actions__pending">Sent</span> : null}
           </span>
-          {doNotTrack ? (
+          {locationLost ? (
+            <p id={`${titleId}-lochint`} className="v2-device-actions__hint v2-device-actions__seghint">
+              {intl.formatMessage(lostMessages.locationHint)}
+            </p>
+          ) : doNotTrack ? (
             <p id={`${titleId}-lochint`} className="v2-device-actions__hint v2-device-actions__seghint">
               {DO_NOT_TRACK_HINT}
             </p>
