@@ -650,8 +650,8 @@
 
 .v2-device-lostpin__pin {
   font-family: var(--font-mono);
-  font-size: 1.1em;
-  letter-spacing: 0.15em;
+  font-size: var(--text-input);
+  letter-spacing: var(--track-caps);
 }
 
 .v2-device-lostpin__status {
