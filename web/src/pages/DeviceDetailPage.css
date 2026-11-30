@@ -641,7 +641,7 @@
   display: none;
 }
 
-/* Lost mode's banner: its actions in one row under the text, the PIN's reveal at the right end. */
+/* Lost mode's banner: its actions in one row under the text, the PIN's reveal after Wipe. */
 .v2-device-lost__actions {
   display: flex;
   flex-wrap: wrap;
@@ -651,7 +651,6 @@
 }
 .v2-device-lost__actions > .v2-device-lostpin {
   margin-top: 0;
-  margin-left: auto;
 }
 
 /* Lost mode's PIN: hidden until revealed, then Hide, the digits and whether the device took it. */
