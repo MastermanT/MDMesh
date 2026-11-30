@@ -1,12 +1,19 @@
-// A device's saved Wi-Fi networks, from its wifi.list results in command history (protocol 1.13, agent 0.7.0).
-// Device-supplied JSON, so every field is checked before the page reads it.
-import type { CommandHistoryItem } from '../api/commands';
+// A device's saved Wi-Fi networks, from its wifi.list results in command history (protocol 1.13, agent 0.7.0), and the
+// wifi.save / wifi.remove commands that change them. Device-supplied JSON, so every field is checked before the page
+// reads it.
+import type { CommandHistoryItem, QueueCommandRequest } from '../api/commands';
 
 export const WIFI_LIST = 'wifi.list';
 /** The capability token an agent that answers wifi.list advertises; the server holds the command from others. */
 export const WIFI_NETWORKS_CAPABILITY = 'device.wifiNetworks';
-/** The agent release that answers wifi.list. */
+/** The agent release that answers wifi.list, wifi.save and wifi.remove. */
 export const WIFI_NETWORKS_AGENT = '0.7.0';
+export const WIFI_SAVE = 'wifi.save';
+export const WIFI_REMOVE = 'wifi.remove';
+/** The capability token an agent that saves and removes networks advertises. */
+export const WIFI_NETWORKS_EDIT_CAPABILITY = 'device.wifiNetworksEdit';
+/** Commands whose result is the list of saved networks: a save or removal answers with the list after it. */
+const LIST_RESULTS: readonly string[] = [WIFI_LIST, WIFI_SAVE, WIFI_REMOVE];
 
 export type NetworkSecurity = 'open' | 'wep' | 'wpa' | 'wpa3' | 'owe' | 'eap' | 'other';
 export type MacRandomization = 'none' | 'persistent' | 'nonPersistent' | 'auto';
@@ -87,9 +94,9 @@ export function normaliseNetworks(v: unknown): SavedNetwork[] {
   return out;
 }
 
-/** A finished wifi.list's result, or null when it doesn't parse. */
+/** A finished list's result (a wifi.list, or a save or removal's list after it), or null when it doesn't parse. */
 function parseList(c: CommandHistoryItem): { networks: unknown; locationOff: boolean } | null {
-  if (c.type !== WIFI_LIST || c.status !== 'done' || !c.detail) return null;
+  if (!LIST_RESULTS.includes(c.type) || c.status !== 'done' || !c.detail) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(c.detail);
@@ -102,7 +109,7 @@ function parseList(c: CommandHistoryItem): { networks: unknown; locationOff: boo
 }
 
 /**
- * The newest finished wifi.list in the history (newest first, as the server sends it) whose result parses. When it
+ * The newest finished list in the history (newest first, as the server sends it) whose result parses. When it
  * found Location off, the networks are the newest earlier list's, so the tab keeps showing what it last knew. Null when
  * there is none in the recent commands the server sends.
  */
@@ -125,4 +132,46 @@ export function connectedThenName(a: SavedNetwork, b: SavedNetwork): number {
     a.ssid.localeCompare(b.ssid, undefined, { sensitivity: 'base' }) ||
     a.networkId - b.networkId
   );
+}
+
+/** The security types a network can be saved with (WPA3 needs Android 11 on the device). */
+export type NewNetworkSecurity = 'open' | 'wpa' | 'wpa3';
+
+/** A network to save, as the Add network form holds it. */
+export interface NewNetwork {
+  ssid: string;
+  security: NewNetworkSecurity;
+  password: string;
+  hidden: boolean;
+}
+
+/** What is wrong with a field of a network to save, as the agent checks it too (WifiNetworkWriter.problem). */
+export type NetworkProblem = 'ssid' | 'openPassword' | 'wpaPassword' | 'wpa3Password';
+
+const MAX_SSID_BYTES = 32;
+const PASSPHRASE = /^[\x20-\x7e]{8,63}$/;
+const HEX_KEY = /^[0-9a-fA-F]{64}$/;
+
+/** The first problem of `n`, or null when the agent would take it. */
+export function networkProblem(n: NewNetwork): NetworkProblem | null {
+  const bytes = new TextEncoder().encode(n.ssid).length;
+  if (bytes === 0 || bytes > MAX_SSID_BYTES) return 'ssid';
+  if (n.security === 'open') return n.password ? 'openPassword' : null;
+  if (n.security === 'wpa3') return PASSPHRASE.test(n.password) ? null : 'wpa3Password';
+  return PASSPHRASE.test(n.password) || HEX_KEY.test(n.password) ? null : 'wpaPassword';
+}
+
+/** wifi.save for `n`, gated on the agent's capability. The name is sent as typed: spaces are part of a name. */
+export function saveRequest(n: NewNetwork): QueueCommandRequest {
+  const payload = { ssid: n.ssid, security: n.security, password: n.security === 'open' ? undefined : n.password, hidden: n.hidden };
+  return { type: WIFI_SAVE, requiresCapability: WIFI_NETWORKS_EDIT_CAPABILITY, payload: JSON.stringify(payload) };
+}
+
+/** wifi.remove for `n`; its name lets the agent find the network it's on when Android hides the connection's id. */
+export function removeRequest(n: SavedNetwork): QueueCommandRequest {
+  return {
+    type: WIFI_REMOVE,
+    requiresCapability: WIFI_NETWORKS_EDIT_CAPABILITY,
+    payload: JSON.stringify({ networkId: n.networkId, ssid: n.ssid }),
+  };
 }

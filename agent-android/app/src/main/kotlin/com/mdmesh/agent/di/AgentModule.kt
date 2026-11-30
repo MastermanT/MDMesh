@@ -40,6 +40,8 @@ import com.mdmesh.core.location.LocationModeStore
 import com.mdmesh.core.power.PowerModeStore
 import com.mdmesh.core.command.handlers.KioskClearPinLockoutHandler
 import com.mdmesh.core.command.handlers.WifiListHandler
+import com.mdmesh.core.command.handlers.WifiRemoveHandler
+import com.mdmesh.core.command.handlers.WifiSaveHandler
 import com.mdmesh.core.command.handlers.KioskEnterHandler
 import com.mdmesh.core.command.handlers.KioskExitHandler
 import com.mdmesh.core.kiosk.AndroidKioskHomeSwitch
@@ -55,6 +57,7 @@ import com.mdmesh.core.command.handlers.PolicyApplyHandler
 import com.mdmesh.core.device.AppInventoryCollector
 import com.mdmesh.core.device.HardwareIdCollector
 import com.mdmesh.core.device.SavedWifiNetworks
+import com.mdmesh.core.device.WifiNetworkWriter
 import com.mdmesh.core.sync.HardwareIdSource
 import com.mdmesh.core.sync.KioskGuardWorker
 import com.mdmesh.core.sync.LastCheckIn
@@ -450,11 +453,36 @@ object AgentModule {
     @Provides @IntoSet
     fun provideKioskClearPinLockoutHandler(gate: ExitPinGate): CommandHandler = KioskClearPinLockoutHandler(gate)
 
+    @Provides
+    @Singleton
+    fun provideSavedWifiNetworks(@ApplicationContext context: Context, handle: DpmHandle): SavedWifiNetworks =
+        SavedWifiNetworks(context, isDeviceOwner = { handle.dpm.isDeviceOwnerApp(context.packageName) })
+
+    @Provides
+    @Singleton
+    fun provideWifiNetworkWriter(@ApplicationContext context: Context, handle: DpmHandle): WifiNetworkWriter =
+        WifiNetworkWriter(context, isDeviceOwner = { handle.dpm.isDeviceOwnerApp(context.packageName) })
+
     @Provides @IntoSet
-    fun provideWifiListHandler(@ApplicationContext context: Context, handle: DpmHandle): CommandHandler {
-        val networks = SavedWifiNetworks(context, isDeviceOwner = { handle.dpm.isDeviceOwnerApp(context.packageName) })
-        return WifiListHandler(networks::read)
-    }
+    fun provideWifiListHandler(networks: SavedWifiNetworks): CommandHandler = WifiListHandler(networks::read)
+
+    @Provides @IntoSet
+    fun provideWifiSaveHandler(networks: SavedWifiNetworks, writer: WifiNetworkWriter): CommandHandler =
+        WifiSaveHandler(writer::add, networks::read)
+
+    @Provides @IntoSet
+    fun provideWifiRemoveHandler(
+        @ApplicationContext context: Context,
+        networks: SavedWifiNetworks,
+        writer: WifiNetworkWriter,
+    ): CommandHandler = WifiRemoveHandler(
+        remove = writer::remove,
+        // Probed when the command runs: the device may have gained or lost mobile data since.
+        isOnlyConnection = { id, ssid ->
+            networks.isConnectedTo(id, ssid) && AndroidWifiRadio.from(context)?.hasNonWifiInternet() != true
+        },
+        read = networks::read,
+    )
 
     @Provides
     @IntoSet

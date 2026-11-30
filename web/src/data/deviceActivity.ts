@@ -25,6 +25,8 @@ const COMMAND_NAMES: Record<string, string> = {
   'apps.scan': 'Scan apps',
   'apps.icons': 'Fetch app icons',
   'wifi.list': 'List Wi-Fi networks',
+  'wifi.save': 'Save Wi-Fi network',
+  'wifi.remove': 'Remove Wi-Fi network',
   'policy.apply': 'Apply policy',
   'remote.startSession': 'Start remote session',
   'remote.stopSession': 'Stop remote session',

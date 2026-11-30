@@ -38,8 +38,6 @@ class SavedWifiNetworks(
         check(isDeviceOwner()) { NOT_DEVICE_OWNER }
         check(hasFineLocation()) { NO_LOCATION_PERMISSION }
         if (!isLocationOn()) return WifiNetworksResult(locationOff = true)
-        val current = wifi.connectionInfo
-        val currentSsid = current?.ssid?.let(::unquote)?.takeIf { it != UNKNOWN_SSID }
         val networks = wifi.configuredNetworks.orEmpty().map { c ->
             val ssid = unquote(c.SSID.orEmpty())
             WifiNetwork(
@@ -49,10 +47,19 @@ class SavedWifiNetworks(
                 hidden = c.hiddenSSID,
                 macRandomization = macRandomizationOf(c),
                 proxy = proxyOf(c),
-                connected = isConnected(c.networkId, ssid, current?.networkId ?: -1, currentSsid),
+                connected = isConnectedTo(c.networkId, ssid),
             )
         }
         return WifiNetworksResult(networks)
+    }
+
+    /** The device is connected to the saved network [networkId] (named [ssid]) now. */
+    @Suppress("DEPRECATION") // connectionInfo: Device Owners are exempt (see the class doc)
+    fun isConnectedTo(networkId: Int, ssid: String?): Boolean {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val current = wifi?.connectionInfo
+        val currentSsid = current?.ssid?.let(::unquote)?.takeIf { it != UNKNOWN_SSID }
+        return isConnected(networkId, ssid.orEmpty(), current?.networkId ?: -1, currentSsid)
     }
 
     private fun hasFineLocation(): Boolean =
