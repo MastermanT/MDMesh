@@ -786,7 +786,9 @@ public class AgentAdminResource {
             }
             Set<String> tokens = AgentCapabilityTokens.flatten(row.getCapabilitiesJson());
             // Per device: an agent without app permission support is compared with what it can apply.
-            String current = ConfigReconciler.statusRevision(documentByConfig.get(cfgId), tokens);
+            DesiredConfig doc = documentByConfig.get(cfgId);
+            if (row.isLost() && doc != null) doc = LostMode.lostDocument(doc);
+            String current = ConfigReconciler.statusRevision(doc, tokens);
             boolean supported = AgentCapabilityTokens.isAllowed(DesiredConfigBuilder.CAPABILITY, tokens);
             if (!supported) {
                 s.setUnsupported(s.getUnsupported() + 1);

@@ -76,6 +76,22 @@ describe('a lost device’s page', () => {
     await settled();
   }, SLOW);
 
+  it('is tracked although its configuration says Do not track', async () => {
+    // Configuration 3 sets no Location reporting, which is Do not track.
+    open('/devices/WH-2');
+    await waitFor(() => expect(banner()).not.toBeNull(), LOAD);
+    await settled();
+    expect(screen.queryByText('Not tracked')).toBeNull();
+    expect(screen.getByText('No fix reported yet')).toBeTruthy();
+    expect(screen.queryByText(/Location reporting: Do not track/)).toBeNull();
+  }, SLOW);
+
+  it('is not tracked once found, on a Do not track configuration', async () => {
+    open('/devices/WH-1');
+    expect(await screen.findByText('Not tracked', undefined, LOAD)).toBeTruthy();
+    await settled();
+  }, SLOW);
+
   it('offers Wipe through the confirmed factory reset', async () => {
     const fetch = open('/devices/WH-2');
     await waitFor(() => expect(banner()).not.toBeNull(), LOAD);

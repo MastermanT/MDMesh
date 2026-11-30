@@ -18,4 +18,6 @@ public class DeviceSyncRow {
     private boolean lastApplyDeferred;
     /** devices.wipedAt is set: the device erased itself and can't report a new revision. */
     private boolean wiped;
+    /** devices.lostAt is set: the device is sent Lost mode's document (LostMode.lostDocument). */
+    private boolean lost;
 }

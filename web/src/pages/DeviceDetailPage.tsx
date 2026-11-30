@@ -626,11 +626,13 @@ export function DeviceDetailPage() {
     };
   }, [configurationId, kioskConfigured, cfgAppsAttempt]);
 
-  // Same rule as useDoNotTrack: unset counts as Do not track; null while unknown.
+  // Same rule as useDoNotTrack: unset counts as Do not track; null while unknown. A lost device is tracked anyway.
   const doNotTrack: boolean | null =
-    configurationId == null || !configuration
-      ? null
-      : ((configuration.requestUpdates as string | undefined) ?? 'DONOTTRACK') === 'DONOTTRACK';
+    device?.lostAt != null && device.wipedAt == null
+      ? false
+      : configurationId == null || !configuration
+        ? null
+        : ((configuration.requestUpdates as string | undefined) ?? 'DONOTTRACK') === 'DONOTTRACK';
 
   /* ---- the kiosk app's name, from the library, while kiosk runs ---- */
   const dyn = teleObj(tele?.dynamic);

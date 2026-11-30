@@ -28,6 +28,7 @@ import com.hmdm.rest.json.Response;
 import com.hmdm.rest.json.agent.ConfigSyncSummary;
 import com.hmdm.rest.resource.support.ConfigAppInstaller;
 import com.hmdm.rest.resource.support.ConfigReconciler;
+import com.hmdm.rest.resource.support.LostMode;
 import com.hmdm.rest.resource.support.InstallHashes;
 import com.hmdm.rest.resource.support.RolloutRequeuer;
 import com.hmdm.security.Actor;
@@ -86,6 +87,7 @@ public class AgentDeviceAccessTest {
     private Integer brokenConfiguration;
     private String insertFailsFor;
     private final Set<String> wiped = new HashSet<>();
+    private final Set<String> lost = new HashSet<>();
     private String appliedRevision = "rev";
     /** What Sync apps' installer answers, or throws when set. */
     private ConfigAppInstaller.Queued installerResult = new ConfigAppInstaller.Queued(1, 0);
@@ -96,8 +98,6 @@ public class AgentDeviceAccessTest {
     private String stateApplied;
     private int revisionReads;
     private final List<String> enrolledQuery = new ArrayList<>();
-    /** The capability matrix the devices last advertised. */
-    private String caps;
     /** The stored Lost mode PINs (devices.lostPin), by device number. */
     private final Map<String, String> lostPins = new HashMap<>();
     /** What findLatestOfType answers. */
@@ -162,7 +162,7 @@ public class AgentDeviceAccessTest {
             @Override public List listEvents(String n, long s, int l) { return new ArrayList<>(); }
             @Override public List<AgentCommand> listHistory(String n, long s, int l) { return history; }
             @Override public List listLocations(String n, long s, int l) { return new ArrayList<>(); }
-            @Override public String getDeviceCapabilities(String n) { return caps != null ? caps : deviceCapabilities; }
+            @Override public String getDeviceCapabilities(String n) { return deviceCapabilities; }
             @Override public AgentCommand findLatestOfType(String n, String t) { return latest; }
             @Override public void setLostPin(String n, String pin) {
                 lostPins.put(n, pin);
@@ -202,6 +202,7 @@ public class AgentDeviceAccessTest {
                     r.setAppliedConfigRevision(appliedRevision);
                     r.setLastApplyDeferred(true);
                     r.setWiped(wiped.contains(n));
+                    r.setLost(lost.contains(n));
                     rows.add(r);
                 }
                 return rows;
@@ -751,7 +752,7 @@ public class AgentDeviceAccessTest {
     @Test
     @SuppressWarnings("unchecked")
     public void markLostRecordsWhoAndWhenAndQueuesOnlyWhatTheDeviceTakes() {
-        caps = "{\"device\":[\"lock\",\"lockscreenMessage\",\"powerMode\",\"ring\"]}";
+        deviceCapabilities = "{\"device\":[\"lock\",\"lockscreenMessage\",\"powerMode\",\"ring\"]}";
         Response r = resource.markLost(VISIBLE, lost("Lost. Call \"IT\" 555-0100", true));
 
         assertEquals(Response.ResponseStatus.OK, r.getStatus());
@@ -780,7 +781,7 @@ public class AgentDeviceAccessTest {
     @Test
     @SuppressWarnings("unchecked")
     public void markLostSetsANewPinBeforeTheLockAndStoresIt() {
-        caps = "{\"device\":[\"passcodeReset\",\"lock\",\"lockscreenMessage\"]}";
+        deviceCapabilities = "{\"device\":[\"passcodeReset\",\"lock\",\"lockscreenMessage\"]}";
         Response r = resource.markLost(VISIBLE, lost("Call 555-0100", false));
 
         String pin = lostPins.get(VISIBLE);
@@ -797,7 +798,7 @@ public class AgentDeviceAccessTest {
     @Test
     @SuppressWarnings("unchecked")
     public void markLostSetsNoPinOnADeviceWithoutPasscodeReset() {
-        caps = "{\"device\":[\"lock\"]}";
+        deviceCapabilities = "{\"device\":[\"lock\"]}";
         Response r = resource.markLost(VISIBLE, lost("Call 555-0100", false));
         assertFalse(lostPins.containsKey(VISIBLE));
         assertEquals(false, ((Map<String, Object>) r.getData()).get("pinSet"));
@@ -805,7 +806,7 @@ public class AgentDeviceAccessTest {
 
     @Test
     public void markFoundKeepsReplacesOrRemovesThePinAsAsked() {
-        caps = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
+        deviceCapabilities = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
         for (String choice : new String[]{null, "keep", "new", "remove"}) {
             inserted.clear();
             lostPins.put(VISIBLE, "111111");
@@ -827,7 +828,7 @@ public class AgentDeviceAccessTest {
 
     @Test
     public void markFoundLeavesTheScreenLockAloneWithoutAStoredPin() {
-        caps = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
+        deviceCapabilities = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
         devices.get(VISIBLE).setLostAt(1000L);
         assertEquals(Response.ResponseStatus.OK, resource.markFound(VISIBLE, found("remove")).getStatus());
         assertEquals(Arrays.asList("device.lockscreenMessage {\"message\":\"\"} device.lockscreenMessage"),
@@ -837,7 +838,7 @@ public class AgentDeviceAccessTest {
 
     @Test
     public void aNewPinMustBeFourToSixteenDigits() {
-        caps = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
+        deviceCapabilities = "{\"device\":[\"passcodeReset\",\"lockscreenMessage\"]}";
         devices.get(VISIBLE).setLostAt(1000L);
         lostPins.put(VISIBLE, "111111");
         for (String bad : new String[]{null, "", "123", "12345678901234567", "12a4", " 1234"}) {
@@ -900,7 +901,7 @@ public class AgentDeviceAccessTest {
     @SuppressWarnings("unchecked")
     public void markFoundPutsTheDeviceBackOnItsConfiguration() {
         // The devices' configuration says Do not track and leaves connectivity unmanaged.
-        caps = "{\"device\":[\"lockscreenMessage\",\"powerMode\",\"locationMode\",\"locationOff\"]}";
+        deviceCapabilities = "{\"device\":[\"lockscreenMessage\",\"powerMode\",\"locationMode\",\"locationOff\"]}";
         devices.get(VISIBLE).setLostAt(1000L);
         devices.get(VISIBLE).setLostBy("user9");
 
@@ -917,7 +918,7 @@ public class AgentDeviceAccessTest {
 
     @Test
     public void markFoundOnADeviceNotMarkedLostChangesNothing() {
-        caps = "{\"device\":[\"lockscreenMessage\"]}";
+        deviceCapabilities = "{\"device\":[\"lockscreenMessage\"]}";
         assertEquals("error.agent.device.notLost", resource.markFound(VISIBLE, null).getMessage());
         assertEquals(Collections.emptyList(), sideEffects);
         devices.get(HIDDEN).setLostAt(1000L);
@@ -1038,6 +1039,17 @@ public class AgentDeviceAccessTest {
         ConfigSyncSummary s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
         assertEquals(1, s.getInSync());
         assertEquals("in sync, but the latest config.apply deferred something", 1, s.getDeferred());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void syncSummaryComparesALostDeviceWithTheLostDocument() {
+        lost.add(VISIBLE);
+        ConfigSyncSummary s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
+        assertEquals("it still has the configuration's own revision", 1, s.getOutOfSync());
+        appliedRevision = LostMode.lostDocument(new com.hmdm.rest.json.agent.DesiredConfig()).getRevision();
+        s = ((List<ConfigSyncSummary>) resource.getSyncSummary().getData()).get(0);
+        assertEquals("it applied the lost document", 1, s.getInSync());
     }
 
     @Test

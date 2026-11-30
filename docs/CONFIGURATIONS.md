@@ -99,10 +99,12 @@ The PIN needs the agent's reset-password token, which it registers when it is en
 a screen lock then, Android activates the token only after the user has unlocked the device once; until then the PIN
 can't be set, and **Reveal PIN** says the device couldn't set it.
 
-The agent applies its configuration's connectivity and location again after a restart or a configuration change. When
-a lost device then reports another connectivity, the server sends Always-on and Accurate location again with its next
-check-in, at most every 10 minutes. The agent doesn't report its location mode, so a change of location alone isn't
-noticed. A wiped device shows as wiped, not lost.
+While a device is lost, the configuration the server sends it says Always-on, Accurate location and Location services
+on (Android 11 and later; the user can't turn them off), whatever its own configuration says. So a restart or a
+configuration change keeps Lost mode, and the device shows as in sync with its lost settings. Mark as found sends the
+configuration's own settings again. When a lost device still reports another connectivity, the server also sends
+Always-on and Accurate location again with its next check-in, at most every 10 minutes. A wiped device shows as wiped,
+not lost.
 
 ### Enrollment
 
