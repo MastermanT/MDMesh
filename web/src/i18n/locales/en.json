@@ -137,6 +137,10 @@
   "devices.lost.hide": {
     "defaultMessage": "Hide PIN"
   },
+  "devices.lost.locationHint": {
+    "defaultMessage": "Lost mode reports an accurate (GPS) location, whatever the configuration says, until the device is marked as found.",
+    "description": "Under the device page’s Location control while the device is marked lost"
+  },
   "devices.lost.markFailed": {
     "defaultMessage": "Couldn’t mark as lost"
   },

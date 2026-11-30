@@ -897,11 +897,13 @@ export function DeviceDetailPage() {
   }, [events, history, now]);
 
   // Location mode: the agent doesn't report it. The configuration sets it on config.apply, so it is known
-  // only while no device-level change was ever sent; a change sent from this page is shown as requested.
+  // only while no device-level change was ever sent; a change sent from this page is shown as requested. A lost
+  // device is sent Accurate (GPS) whatever its configuration says, and keeps it until it is found.
   const hasLocationCommand = history.some((c) => c.type === 'device.locationMode');
   const requestUpdates = configuration?.requestUpdates as string | undefined;
   const configLocationMode = requestUpdates === 'GPS' ? 'active' : requestUpdates === 'WIFI' ? 'passive' : undefined;
-  const locationMode = locationRequested ?? (hasLocationCommand ? undefined : configLocationMode);
+  const locationMode =
+    lostAt != null ? 'active' : locationRequested ?? (hasLocationCommand ? undefined : configLocationMode);
   const powerShown = powerRequested ?? ds?.powerMode ?? undefined;
   // The configuration's Connectivity is applied again at every config.apply, restart and agent update.
   const connectivityMode = configuration?.connectivityMode as string | undefined;
@@ -1167,7 +1169,8 @@ export function DeviceDetailPage() {
                 configPowerMode={configPowerMode}
                 locationMode={locationMode}
                 locationPending={!!locationRequested}
-                locationUnknown={!locationRequested && hasLocationCommand}
+                locationUnknown={lostAt == null && !locationRequested && hasLocationCommand}
+                locationLost={lostAt != null}
                 doNotTrack={doNotTrack}
                 agentVersion={ds?.agentVersion}
                 onMarkLost={
