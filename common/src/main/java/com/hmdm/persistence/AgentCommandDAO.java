@@ -71,7 +71,7 @@ public class AgentCommandDAO {
         mapper.markResultWithTime(deviceNumber, commandId, status, detail, completedAt);
     }
 
-    /** Drop a delivered command's payload (a passcode reset's new PIN), so the server doesn't keep it. */
+    /** Drop a delivered command's payload (a secret it carried), so the server doesn't keep it. */
     public void clearPayload(Integer commandId) {
         mapper.clearPayload(commandId);
     }
