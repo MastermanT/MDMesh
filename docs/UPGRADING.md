@@ -411,6 +411,10 @@ sends again the ones the server didn't take, and it reports how many a full buff
 server, which takes the first 100 of a check-in's events: the agent then sends at most 100 at a time
 ([VERSIONING](../proto/VERSIONING.md)).
 
+Agent 0.7.0 speaks protocol 1.13: it saves a configuration's Wi-Fi networks, and removes the ones it saved that the
+configuration no longer lists. Older agents don't get the list; their devices show as out of sync while a
+configuration has a network. It also works with a 0.6.0 server, which sends no list.
+
 Downgrading the agent below 0.5.1 and upgrading again can bring back agent state removed meanwhile, such as a kiosk
 exited or credentials cleared while the older agent ran.
 

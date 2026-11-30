@@ -105,16 +105,19 @@ abstract class ValueSection<T : Any>(name: String) : KeyedSection<T>(name) {
 }
 
 /** The one list and order: the app and the tests both build it here. */
+@Suppress("LongParameterList") // One parameter per section's device side.
 fun standardSections(
     setLocationMode: (String) -> Unit,
     setPowerMode: (String) -> Unit,
     store: ConfigStateStore,
     appPermissions: AppRuntimePermissions,
     grantLock: PermissionGrantLock,
+    savedNetworks: SavedNetworks,
 ): List<ConfigSection> = listOf(
     LocationSection(setLocationMode),
     ConnectivitySection(setPowerMode),
     AppPermissionsSection(store, appPermissions, grantLock),
+    WifiNetworksSection(savedNetworks, store),
 )
 
 /**

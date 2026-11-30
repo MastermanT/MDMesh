@@ -26,6 +26,10 @@ New
   settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
   recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
   only.
+- Configurations: a Network section list of Wi-Fi networks (name, security, password, hidden) that every device of
+  the configuration saves and joins in range. The editor shows a stored password on request. A network taken off the
+  list is removed from the devices; networks people saved themselves stay. Needs agent 0.7.0; a device on an older
+  agent shows as out of sync while the list has a network.
 
 Fixes
 - Uploading a bundletool `.apks` that has `splits/` next to `standalones/` or `instant/` no longer installs those APKs
@@ -114,6 +118,8 @@ Under the hood
 - Agent: location, connectivity and app permission rules in a configuration are applied by one shared mechanism.
   An app permission the configuration dropped stops counting for the kiosk guard as soon as it is released, even
   when another rule in the same configuration failed.
+- Agent protocol 1.13 also gets the config.apply `wifiNetworks` section and the `configWifiNetworks` device
+  capability (additive). Configurations get a `wifiNetworks` column; existing ones start with none.
 
 ## v0.6.3 — 2026-12-07
 

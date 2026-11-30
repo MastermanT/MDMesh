@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useIntl } from 'react-intl';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   extensionErrorsOf,
@@ -40,6 +41,11 @@ import {
 import { configuredKiosk } from '../data/kiosk';
 import { kioskAffectingChanges } from '../data/kioskChanges';
 import { manageableAppPermissions, managedAppPermissionLabel } from '../data/managedAppPermissions';
+import {
+  hasWifiNetworkProblem,
+  readWifiNetworks,
+  wifiNetworksSignature,
+} from '../data/configWifiNetworks';
 import {
   Badge,
   Breadcrumb,
@@ -89,6 +95,7 @@ import { AgentTag, AppSelect, FieldControl, FieldHelp } from './configurations/c
 import { AppPickerModal, CopyConfigModal, DeleteConfigModal, KioskConfirmModal } from './configurations/modals';
 import { devicesBlockingDelete, plural, usedByLine, wipedOnly, wipedOnlyLine } from './configurations/sync';
 import { WATCH_MS, type ConfigWatch } from './configurations/watch';
+import { WifiNetworksRow, wifiSaveProblem } from './configurations/WifiNetworks';
 import './ConfigEditorPage.css';
 import { apiErrorText } from '../api/errorText';
 
@@ -336,6 +343,7 @@ function changedKeys(before: Configuration, after: Configuration): Set<string> {
     || norm(before.backgroundImageFocalY) !== norm(after.backgroundImageFocalY)) out.add('backgroundImageFileId');
   if (appsSignature(before) !== appsSignature(after)) out.add('applications');
   if (appPermissionsSignature(before) !== appPermissionsSignature(after)) out.add('managedAppPermissions');
+  if (wifiNetworksSignature(before.wifiNetworks) !== wifiNetworksSignature(after.wifiNetworks)) out.add('wifiNetworks');
   return out;
 }
 
@@ -381,6 +389,7 @@ function Editor({
   crumbs: (label: string) => ReactNode;
 }) {
   const toast = useToast();
+  const intl = useIntl();
   const apps = useMemo(() => (Array.isArray(library) ? library : []), [library]);
   const libraryReady = Array.isArray(library);
   const isNew = initial.id == null;
@@ -459,6 +468,10 @@ function Editor({
   // A new or changed PIN must follow the rule; one saved before it may stay as it is (a copy is new: it may not).
   const pinProblem = readOnly ? null : exitPinProblem(draft.password, isNew ? null : baseline.password);
   const legacyPin = !pinProblem && hasLegacyPin(draft);
+  const wifiNetworks = useMemo(() => readWifiNetworks(draft.wifiNetworks), [draft.wifiNetworks]);
+  // A refused save shows every network's problem, a blank one's too.
+  const [wifiTried, setWifiTried] = useState(false);
+  const wifiProblem = !readOnly && hasWifiNetworkProblem(wifiNetworks);
 
   const deviceCount = isNew ? 0 : affectedDeviceCount(syncRow);
   const kioskKeys = isNew ? [] : kioskAffectingChanges(baseline, draft);
@@ -469,6 +482,7 @@ function Editor({
     for (const k of changed) {
       if (k === 'applications') n += sec === 'apps' ? 1 : 0;
       else if (k === 'backgroundImageFileId') n += sec === 'kiosk' ? 1 : 0;
+      else if (k === 'wifiNetworks') n += sec === 'network' ? 1 : 0;
       else if (FIELD[k] && sectionOf(FIELD[k]) === sec) n++;
     }
     return readOnly ? 0 : n;
@@ -570,6 +584,12 @@ function Editor({
       toast.push('err', 'Check the exit PIN', pinProblem);
       focusSection('kiosk');
       document.querySelector<HTMLInputElement>(`[aria-labelledby="${ids}-password"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (wifiProblem) {
+      setWifiTried(true);
+      toast.push('err', intl.formatMessage(wifiSaveProblem.title), intl.formatMessage(wifiSaveProblem.text));
+      focusSection('network');
       return;
     }
     const invalid = host.validate();
@@ -843,11 +863,23 @@ function Editor({
       );
     });
 
+  const wifiNetworksRow = (
+    <WifiNetworksRow
+      id={`${ids}-wifiNetworks`}
+      networks={wifiNetworks}
+      onChange={(next) => setDraft((d) => ({ ...d, wifiNetworks: next }))}
+      changed={changed.has('wifiNetworks') && !readOnly}
+      disabled={readOnly || !canSave}
+      showProblems={wifiTried}
+    />
+  );
+
   const section = (id: 'kiosk' | 'network' | 'security' | 'enrollment', title: string) => (
     <Card as="section" id={id} padding="rows" aria-labelledby={`${ids}-${id}-h`}>
       <CardHeader titleId={`${ids}-${id}-h`} title={title} subtitle={SECTION_SUB[id]} spacing={12} />
       {renderItems(LAYOUT[id])}
       {id === 'kiosk' ? backgroundImageRow : null}
+      {id === 'network' ? wifiNetworksRow : null}
       {id === 'kiosk' ? gallery : null}
     </Card>
   );

@@ -34,7 +34,9 @@ import com.mdmesh.core.command.handlers.DevicePowerModeHandler
 import com.mdmesh.core.command.handlers.DeviceRingStopHandler
 import com.mdmesh.core.command.handlers.DeviceWipeHandler
 import com.mdmesh.core.command.handlers.DpmWipeTarget
+import com.mdmesh.core.config.AndroidSavedNetworks
 import com.mdmesh.core.config.ConfigApplier
+import com.mdmesh.core.config.SavedNetworks
 import com.mdmesh.core.config.standardSections
 import com.mdmesh.core.location.LocationModeStore
 import com.mdmesh.core.power.PowerModeStore
@@ -52,6 +54,7 @@ import com.mdmesh.core.kiosk.SharedPrefsExitJournal
 import com.mdmesh.core.command.handlers.PolicyApplyHandler
 import com.mdmesh.core.device.AppInventoryCollector
 import com.mdmesh.core.device.HardwareIdCollector
+import com.mdmesh.core.device.WifiNetworkWriter
 import com.mdmesh.core.sync.HardwareIdSource
 import com.mdmesh.core.sync.LastCheckIn
 import com.mdmesh.core.sync.PendingResults
@@ -517,8 +520,9 @@ object AgentModule {
         appPermissions: AppRuntimePermissions,
         grantLock: PermissionGrantLock,
         userSetup: AndroidUserSetup,
+        savedNetworks: SavedNetworks,
     ): ConfigApplier = ConfigApplier(registry::togglePolicies, kiosk, store,
-        standardSections(location::set, power::set, store, appPermissions, grantLock), userSetup)
+        standardSections(location::set, power::set, store, appPermissions, grantLock, savedNetworks), userSetup)
 
     /** The one lock for both writers of per-app grant states: the configuration's rules and the kiosk guard. */
     @Provides
@@ -529,6 +533,13 @@ object AgentModule {
     @Singleton
     fun provideAppRuntimePermissions(@ApplicationContext context: Context, handle: DpmHandle): AppRuntimePermissions =
         DeviceOwnerAppRuntimePermissions(context, handle)
+
+    @Provides
+    @Singleton
+    fun provideSavedNetworks(@ApplicationContext context: Context, handle: DpmHandle): SavedNetworks {
+        val isDeviceOwner = { handle.dpm.isDeviceOwnerApp(context.packageName) }
+        return AndroidSavedNetworks(context, WifiNetworkWriter(context, isDeviceOwner), isDeviceOwner)
+    }
 
     @Provides
     @IntoSet
