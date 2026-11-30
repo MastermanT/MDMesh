@@ -865,18 +865,24 @@ public class AgentCheckInConfigResyncTest {
         assertEquals(1, checkIn("0.3.5", null, lostCaps, "alwaysOn").size());
         assertEquals(0, checkIn("0.3.5", revision, lostCaps, "alwaysOn").size());
         unsecureDAO.device.setLostAt(1L);
-        assertEquals("still always-on", 0, checkIn("0.3.5", revision, lostCaps, "alwaysOn").size());
-        assertEquals("an agent without device.powerMode", 0, checkIn("0.3.5", revision, CAPS, "adaptive").size());
+        // Lost: its configuration document is Lost mode's, under its own revision.
+        List<com.hmdm.rest.json.agent.AgentCommand> apply = checkIn("0.3.5", revision, lostCaps, "alwaysOn");
+        assertEquals(1, apply.size());
+        assertEquals("config.apply", apply.get(0).getType());
+        assertEquals("active", apply.get(0).getPayload().path("location").path("mode").asText());
+        String lostRevision = apply.get(0).getPayload().path("revision").asText();
+        assertEquals("still always-on", 0, checkIn("0.3.5", lostRevision, lostCaps, "alwaysOn").size());
+        assertEquals("an agent without device.powerMode", 0, checkIn("0.3.5", lostRevision, CAPS, "adaptive").size());
 
-        // Restarted: the agent applied its configuration's connectivity and location again.
-        List<com.hmdm.rest.json.agent.AgentCommand> got = checkIn("0.3.5", revision, lostCaps, "adaptive");
+        // Back on battery-saver all the same: Always-on and Accurate location again.
+        List<com.hmdm.rest.json.agent.AgentCommand> got = checkIn("0.3.5", lostRevision, lostCaps, "adaptive");
         assertEquals(2, got.size());
         assertEquals("device.powerMode", got.get(0).getType());
         assertEquals("alwaysOn", got.get(0).getPayload().path("mode").asText());
         assertEquals("device.locationMode", got.get(1).getType());
         assertEquals("active", got.get(1).getPayload().path("mode").asText());
         assertEquals("acked, and it still says battery-saver: not again so soon", 0,
-                checkIn("0.3.5", revision, lostCaps, "adaptive").size());
+                checkIn("0.3.5", lostRevision, lostCaps, "adaptive").size());
     }
 
     /** An admin action queued from the console, not yet delivered. */

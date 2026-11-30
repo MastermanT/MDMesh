@@ -68,11 +68,16 @@ public class ConfigReconciler {
         this(unsecureDAO, commandDAO, extensionPoints, null);
     }
 
-    /** The desired-state document for the device's configuration, or null when it has none. */
+    /**
+     * The desired-state document for the device's configuration, or null when it has none. A lost device gets Lost
+     * mode's ({@link LostMode#lostDocument}).
+     */
     public DesiredConfig currentDocument(Device device) {
         Snapshot s = read(device);
         if (s == null) return null;
-        return DesiredConfigBuilder.build(s.cfg, s.apps, extensionPoints.contributors(s.cfg.getCustomerId()));
+        DesiredConfig doc =
+                DesiredConfigBuilder.build(s.cfg, s.apps, extensionPoints.contributors(s.cfg.getCustomerId()));
+        return device.getLostAt() != null ? LostMode.lostDocument(doc) : doc;
     }
 
     /** A configuration with its app permission rules, and its apps. */

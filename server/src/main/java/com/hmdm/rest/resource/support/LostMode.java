@@ -7,6 +7,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hmdm.persistence.domain.AgentCommand;
 import com.hmdm.persistence.domain.Configuration;
 import com.hmdm.persistence.domain.Device;
+import com.hmdm.rest.json.agent.DesiredConfig;
+import com.hmdm.rest.json.agent.DesiredConnectivity;
+import com.hmdm.rest.json.agent.DesiredLocation;
 import com.hmdm.util.AgentCapabilityTokens;
 import com.hmdm.util.DesiredConfigBuilder;
 
@@ -14,7 +17,9 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Lost mode (#268): the commands that mark a device lost, the ones that undo it, and when a check-in sends the lost
@@ -26,6 +31,8 @@ public final class LostMode {
     public static final String POWER_MODE = "device.powerMode";
     static final String LOCATION_MODE = "device.locationMode";
     static final String LOCK_SCREEN_MESSAGE = "device.lockscreenMessage";
+    /** The configuration policy that turns Android's Location services on or off (Android 11+). */
+    static final String LOCATION_SERVICES_POLICY = "locationServices";
     public static final String PASSCODE_RESET = "device.passcodeReset";
     /** Mark as found's choices for the Lost mode PIN: keep it (and its reveal), set a new one, or remove it. */
     public static final String PIN_KEEP = "keep";
@@ -64,6 +71,31 @@ public final class LostMode {
     /** The lost device's connectivity and location: always-on, so commands arrive at once, and accurate. */
     public static List<AgentCommand> keepLost() {
         return Arrays.asList(power(DesiredConfigBuilder.CONNECTIVITY_ALWAYS_ON), location("active"));
+    }
+
+    /**
+     * A lost device's configuration document: accurate location, always-on and Location services on, whatever its
+     * configuration says, under its own revision. So every config.apply, and the agent's re-apply after a restart, keeps
+     * Lost mode instead of undoing it; Mark as found brings the configuration's own document back. {@code doc} is left
+     * as it was.
+     */
+    public static DesiredConfig lostDocument(DesiredConfig doc) {
+        DesiredConfig lost = new DesiredConfig();
+        lost.setConfigurationId(doc.getConfigurationId());
+        Map<String, Boolean> policies = new TreeMap<>();
+        if (doc.getPolicies() != null) policies.putAll(doc.getPolicies());
+        policies.put(LOCATION_SERVICES_POLICY, true);
+        lost.setPolicies(policies);
+        lost.setKiosk(doc.getKiosk());
+        DesiredLocation location = new DesiredLocation();
+        location.setMode("active");
+        lost.setLocation(location);
+        DesiredConnectivity connectivity = new DesiredConnectivity();
+        connectivity.setMode(DesiredConfigBuilder.CONNECTIVITY_ALWAYS_ON);
+        lost.setConnectivity(connectivity);
+        lost.setAppPermissions(doc.getAppPermissions());
+        lost.setRevision(DesiredConfigBuilder.revision(lost));
+        return lost;
     }
 
     /**
