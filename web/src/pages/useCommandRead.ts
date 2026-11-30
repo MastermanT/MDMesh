@@ -23,6 +23,8 @@ export interface CommandReadState {
   /** Why the last read gave no result. */
   error: string | null;
   start: () => void;
+  /** Sends another command the same way (a change whose result the page reads like the read's, e.g. wifi.save). */
+  run: (label: string, request: QueueCommandRequest) => void;
 }
 
 /**
@@ -58,13 +60,13 @@ export function useCommandRead(
     return () => clearTimeout(t);
   }, [queued, waiting]);
 
-  async function start() {
+  async function send(sendLabel: string, sendRequest: QueueCommandRequest) {
     const mine = ++seq.current;
     setQueueing(true);
     setQueued(null);
     setTimedOut(false);
     try {
-      await queue(label, () => request, (cmdId) => {
+      await queue(sendLabel, () => sendRequest, (cmdId) => {
         if (mine === seq.current && cmdId != null) setQueued(String(cmdId));
       });
     } finally {
@@ -80,6 +82,7 @@ export function useCommandRead(
         : waiting && timedOut
           ? intl.formatMessage(messages.timedOut)
           : null,
-    start: () => void start(),
+    start: () => void send(label, request),
+    run: (l, r) => void send(l, r),
   };
 }

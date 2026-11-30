@@ -1,5 +1,5 @@
-// The device page's Wi-Fi tab: the latest wifi.list from the polled command history, Read networks (edit_devices only,
-// agent 0.7.0 or later) followed through that same history, and its states. Rendered through the real routes, against
+// The device page's Wi-Fi tab: the latest wifi.list from the polled command history, Read networks, Add network and
+// Remove (edit_devices only, agent 0.7.0 or later) followed through that same history, and their states. Rendered through the real routes, against
 // a stubbed API.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -9,9 +9,9 @@ import { ROLES, renderInConsole, settled, stubApi } from '../test/console';
 
 const DEVICE = { id: 7, number: 'WH-1', description: 'Front desk', configurationId: 3, lastUpdate: Date.now() };
 
-const list = (id: number, status: string, result?: unknown, detail?: string): CommandHistoryItem => ({
+const list = (id: number, status: string, result?: unknown, detail?: string, type = 'wifi.list'): CommandHistoryItem => ({
   id,
-  type: 'wifi.list',
+  type,
   status,
   detail: detail ?? (result ? JSON.stringify(result) : null),
   createdAt: Date.now() - 60_000,
@@ -69,9 +69,9 @@ describe('the Wi-Fi tab', () => {
     openWifi({ history: [list(9, 'done', NETWORKS), list(3, 'done', { networks: [{ networkId: 8, ssid: 'Old', security: 'open' }] })] });
     await within(await screen.findByRole('tabpanel')).findByRole('table');
     expect(rows()).toEqual([
-      ['OfficeConnectedHidden', 'WPA/WPA2 Personal', 'Not reported', 'proxy.lan:3128'],
-      ['Guest', 'Open', 'Not reported', 'None'],
-      ['Warehouse', 'WPA3 Personal', 'Device MAC', 'PAC: http://p.lan/w.pac'],
+      ['OfficeConnectedHidden', 'WPA/WPA2 Personal', 'Not reported', 'proxy.lan:3128', 'Remove'],
+      ['Guest', 'Open', 'Not reported', 'None', 'Remove'],
+      ['Warehouse', 'WPA3 Personal', 'Device MAC', 'PAC: http://p.lan/w.pac', 'Remove'],
     ]);
     expect(within(panel()).getByText('3 networks', { exact: false })).toBeTruthy();
     await settled();
@@ -93,10 +93,13 @@ describe('the Wi-Fi tab', () => {
     await settled();
   });
 
-  it('offers Read networks to a role with edit_devices, not to one without', async () => {
+  it('offers Read networks, Add network and Remove to a role with edit_devices, not to one without', async () => {
     openWifi({ user: ROLES.observer, history: [list(9, 'done', NETWORKS)] });
     await within(await screen.findByRole('tabpanel')).findByRole('table');
     expect(within(panel()).queryByRole('button', { name: 'Read networks' })).toBeNull();
+    expect(within(panel()).queryByRole('button', { name: 'Add network' })).toBeNull();
+    expect(within(panel()).queryByRole('button', { name: 'Remove Office' })).toBeNull();
+    expect(rows()[0]).toHaveLength(4);
     await settled();
   });
 
@@ -111,7 +114,7 @@ describe('the Wi-Fi tab', () => {
     const fetch = openWifi({ answer: list(42, 'done', { networks: [{ networkId: 5, ssid: 'Fresh', security: 'eap' }] }) });
     expect(await screen.findByText('No recent list')).toBeTruthy();
     fireEvent.click(await within(panel()).findByRole('button', { name: 'Read networks' }));
-    await waitFor(() => expect(rows()).toEqual([['Fresh', 'Enterprise (802.1X)', 'Not reported', 'None']]));
+    await waitFor(() => expect(rows()).toEqual([['Fresh', 'Enterprise (802.1X)', 'Not reported', 'None', 'Remove']]));
     const posts = fetch.mock.calls.filter(([input, init]) => String(input).endsWith(`/devices/${DEVICE.number}/commands`) && init?.method === 'POST');
     expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
       { type: 'wifi.list', requiresCapability: 'device.wifiNetworks' },
@@ -123,6 +126,56 @@ describe('the Wi-Fi tab', () => {
     openWifi({ answer: list(42, 'failed', undefined, 'MDMesh has no location permission') });
     fireEvent.click(await screen.findByRole('button', { name: 'Read networks' }));
     expect((await within(panel()).findByRole('alert')).textContent).toBe('MDMesh has no location permission');
+    await settled();
+  });
+
+  const posted = (fetch: ReturnType<typeof openWifi>) =>
+    fetch.mock.calls
+      .filter(([input, init]) => String(input).endsWith(`/devices/${DEVICE.number}/commands`) && init?.method === 'POST')
+      .map(([, init]) => JSON.parse(String(init?.body)) as { type: string; payload?: string });
+
+  it('Add network checks the form, then queues wifi.save and shows the list the device answers with', async () => {
+    const after = { networks: [{ networkId: 9, ssid: 'Depot', security: 'wpa', hidden: true }] };
+    const fetch = openWifi({ answer: list(42, 'done', after, undefined, 'wifi.save') });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add network' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a Wi-Fi network' });
+    fireEvent.change(within(dialog).getByLabelText('Network name (SSID)'), { target: { value: 'Depot' } });
+    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'short' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save network' }));
+    expect(await within(dialog).findByText(/Enter 8 to 63 characters/)).toBeTruthy();
+    expect(posted(fetch)).toEqual([]);
+
+    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'depot-passphrase' } });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Hidden network/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save network' }));
+    await waitFor(() => expect(rows()).toEqual([['DepotHidden', 'WPA/WPA2 Personal', 'Not reported', 'None', 'Remove']]));
+    const [save] = posted(fetch);
+    expect(save.type).toBe('wifi.save');
+    expect(JSON.parse(String(save.payload))).toEqual({ ssid: 'Depot', security: 'wpa', password: 'depot-passphrase', hidden: true });
+    await settled();
+  });
+
+  it('Remove confirms, warns for the connected network, and queues wifi.remove with its id and name', async () => {
+    const after = { networks: [{ networkId: 3, ssid: 'Guest', security: 'open' }] };
+    const fetch = openWifi({ history: [list(9, 'done', NETWORKS)], answer: list(42, 'done', after, undefined, 'wifi.remove') });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Office' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove the network?' });
+    expect(within(dialog).getByText(/connected to this network now/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove network' }));
+    await waitFor(() => expect(rows()).toEqual([['Guest', 'Open', 'Not reported', 'None', 'Remove']]));
+    expect(posted(fetch).map((p) => ({ ...p, payload: JSON.parse(String(p.payload)) }))).toEqual([
+      { type: 'wifi.remove', requiresCapability: 'device.wifiNetworksEdit', payload: { networkId: 1, ssid: 'Office' } },
+    ]);
+    await settled();
+  });
+
+  it('Remove shows why the device refused', async () => {
+    const reason = 'the device is connected to this network and has no other connection';
+    openWifi({ history: [list(9, 'done', NETWORKS)], answer: list(42, 'failed', undefined, reason, 'wifi.remove') });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Office' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove network' }));
+    expect((await within(panel()).findByRole('alert')).textContent).toBe(reason);
+    expect(rows()).toHaveLength(3);
     await settled();
   });
 });

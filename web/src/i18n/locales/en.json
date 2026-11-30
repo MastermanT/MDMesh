@@ -85,8 +85,63 @@
   "device.retryApply.notSent": {
     "defaultMessage": "Not sent"
   },
+  "device.wifi.add": {
+    "defaultMessage": "Add network",
+    "description": "Opens the form to save a Wi-Fi network on the device"
+  },
+  "device.wifi.add.cancel": {
+    "defaultMessage": "Cancel"
+  },
+  "device.wifi.add.description": {
+    "defaultMessage": "The device saves the network and joins it when it’s in range. A saved network with the same name and security is replaced."
+  },
+  "device.wifi.add.hidden": {
+    "defaultMessage": "Hidden network (doesn’t broadcast its name)"
+  },
+  "device.wifi.add.password": {
+    "defaultMessage": "Password"
+  },
+  "device.wifi.add.passwordHelp": {
+    "defaultMessage": "Sent to the device once. MDMesh doesn’t show it again, and Android never shows saved passwords."
+  },
+  "device.wifi.add.problem.openPassword": {
+    "defaultMessage": "An open network takes no password."
+  },
+  "device.wifi.add.problem.ssid": {
+    "defaultMessage": "Enter a name of 1 to 32 bytes."
+  },
+  "device.wifi.add.problem.wpa3Password": {
+    "defaultMessage": "Enter 8 to 63 characters (letters, digits and symbols, no accents)."
+  },
+  "device.wifi.add.problem.wpaPassword": {
+    "defaultMessage": "Enter 8 to 63 characters (letters, digits and symbols, no accents), or 64 hex digits."
+  },
+  "device.wifi.add.save": {
+    "defaultMessage": "Save network"
+  },
+  "device.wifi.add.security": {
+    "defaultMessage": "Security"
+  },
+  "device.wifi.add.security.open": {
+    "defaultMessage": "Open (no password)"
+  },
+  "device.wifi.add.security.wpa": {
+    "defaultMessage": "WPA/WPA2 Personal"
+  },
+  "device.wifi.add.security.wpa3": {
+    "defaultMessage": "WPA3 Personal (Android 11 or later)"
+  },
+  "device.wifi.add.ssid": {
+    "defaultMessage": "Network name (SSID)"
+  },
+  "device.wifi.add.title": {
+    "defaultMessage": "Add a Wi-Fi network"
+  },
   "device.wifi.asking": {
     "defaultMessage": "Asking the device for its saved networks…"
+  },
+  "device.wifi.col.actions": {
+    "defaultMessage": "Actions"
   },
   "device.wifi.col.mac": {
     "defaultMessage": "MAC address"
@@ -168,6 +223,34 @@
   },
   "device.wifi.reading": {
     "defaultMessage": "Reading…"
+  },
+  "device.wifi.remove": {
+    "defaultMessage": "Remove",
+    "description": "Opens the confirmation to remove a saved network"
+  },
+  "device.wifi.remove.confirm": {
+    "defaultMessage": "Remove network",
+    "description": "DESTRUCTIVE: the device forgets a saved Wi-Fi network and its password"
+  },
+  "device.wifi.remove.connected": {
+    "defaultMessage": "The device is connected to this network now. If it has no other connection, it refuses, so it stays reachable."
+  },
+  "device.wifi.remove.text": {
+    "defaultMessage": "The device forgets {ssid} and its password. To use it again, add it with its password."
+  },
+  "device.wifi.remove.title": {
+    "defaultMessage": "Remove the network?"
+  },
+  "device.wifi.removeLabel": {
+    "defaultMessage": "Remove Wi-Fi network",
+    "description": "Name of the command in toasts"
+  },
+  "device.wifi.removeNamed": {
+    "defaultMessage": "Remove {ssid}"
+  },
+  "device.wifi.saveLabel": {
+    "defaultMessage": "Save Wi-Fi network",
+    "description": "Name of the command in toasts"
   },
   "device.wifi.security.eap": {
     "defaultMessage": "Enterprise (802.1X)"

@@ -26,6 +26,9 @@ New
   settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
   recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
   only.
+- Device page, Wi-Fi tab: Add network saves a Wi-Fi network on the device (open, WPA/WPA2 or WPA3 Personal, hidden or
+  not), and Remove makes the device forget one, the user's own networks too. A device refuses to remove the network
+  it is connected to when it has no other connection, so it stays reachable. Needs agent 0.7.0.
 - Device page: a Wi-Fi tab lists the Wi-Fi networks saved on the device, the one it is connected to first, with each
   network's security, hidden flag, MAC address setting (Android 13 and later) and proxy. Read networks asks the device
   again. Needs agent 0.7.0, and Location turned on on the device: Android lists saved networks only then. With
@@ -120,6 +123,8 @@ Under the hood
   An app permission the configuration dropped stops counting for the kiosk guard as soon as it is released, even
   when another rule in the same configuration failed.
 - Agent protocol 1.13: the `wifi.list` command and the `wifiNetworks` device capability (additive).
+- Agent protocol 1.13: the `wifi.save` and `wifi.remove` commands and the `wifiNetworksEdit` device capability
+  (additive).
 
 ## v0.6.3 — 2026-12-07
 

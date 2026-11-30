@@ -1,9 +1,11 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { defineMessage, defineMessages, FormattedMessage, useIntl, type IntlShape } from 'react-intl';
 import type { CommandHistoryItem, QueueCommandRequest } from '../api/commands';
 import {
   connectedThenName,
   latestWifiList,
+  removeRequest,
+  saveRequest,
   WIFI_LIST,
   WIFI_NETWORKS_AGENT,
   WIFI_NETWORKS_CAPABILITY,
@@ -21,6 +23,7 @@ import {
   CardHeader,
   EmptyState,
   IconNetwork,
+  IconPlus,
   IconSync,
   IconWarning,
   RelativeTime,
@@ -29,6 +32,7 @@ import {
   type Column,
 } from '../ui';
 import { DASH } from './deviceDetailFormat';
+import { AddNetworkDialog, RemoveNetworkDialog } from './DeviceDetailWifiEdit';
 import { useCommandRead, type CommandReadState, type Queue } from './useCommandRead';
 
 const messages = defineMessages({
@@ -63,6 +67,11 @@ const messages = defineMessages({
   colSecurity: { id: 'device.wifi.col.security', defaultMessage: 'Security' },
   colMac: { id: 'device.wifi.col.mac', defaultMessage: 'MAC address' },
   colProxy: { id: 'device.wifi.col.proxy', defaultMessage: 'Proxy' },
+  colActions: { id: 'device.wifi.col.actions', defaultMessage: 'Actions' },
+  add: { id: 'device.wifi.add', defaultMessage: 'Add network', description: 'Opens the form to save a Wi-Fi network on the device' },
+  remove: { id: 'device.wifi.remove', defaultMessage: 'Remove', description: 'Opens the confirmation to remove a saved network' },
+  saveLabel: { id: 'device.wifi.saveLabel', defaultMessage: 'Save Wi-Fi network', description: 'Name of the command in toasts' },
+  removeLabel: { id: 'device.wifi.removeLabel', defaultMessage: 'Remove Wi-Fi network', description: 'Name of the command in toasts' },
   connected: { id: 'device.wifi.connected', defaultMessage: 'Connected' },
   hidden: { id: 'device.wifi.hidden', defaultMessage: 'Hidden' },
   macUnknown: {
@@ -82,6 +91,7 @@ const tooOldMessage = defineMessage<{ version: string }>({
   id: 'device.wifi.tooOld',
   defaultMessage: 'Listing saved networks needs agent {version} or later on the device.',
 });
+const removeNamed = defineMessage<{ ssid: string }>({ id: 'device.wifi.removeNamed', defaultMessage: 'Remove {ssid}' });
 const proxyPacMessage = defineMessage<{ url: string }>({ id: 'device.wifi.proxy.pac', defaultMessage: 'PAC: {url}' });
 
 const securityMessages = defineMessages<NetworkSecurity>({
@@ -107,7 +117,16 @@ function proxyText(intl: IntlShape, p: NetworkProxy | undefined): string {
   return `${p.host ?? DASH}${p.port ? `:${p.port}` : ''}`;
 }
 
-function columns(intl: IntlShape): ReadonlyArray<Column<SavedNetwork>> {
+function columns(intl: IntlShape, onRemove?: (n: SavedNetwork) => void): ReadonlyArray<Column<SavedNetwork>> {
+  const remove: Column<SavedNetwork> = {
+    key: 'actions',
+    header: intl.formatMessage(messages.colActions),
+    cell: (n) => (
+      <Button size="sm" variant="ghost" aria-label={intl.formatMessage(removeNamed, { ssid: n.ssid })} onClick={() => onRemove?.(n)}>
+        {intl.formatMessage(messages.remove)}
+      </Button>
+    ),
+  };
   return [
     {
       key: 'network',
@@ -127,6 +146,7 @@ function columns(intl: IntlShape): ReadonlyArray<Column<SavedNetwork>> {
       cell: (n) => intl.formatMessage(n.macRandomization ? macMessages[n.macRandomization] : messages.macUnknown),
     },
     { key: 'proxy', header: intl.formatMessage(messages.colProxy), cell: (n) => proxyText(intl, n.proxy), mono: true },
+    ...(onRemove ? [remove] : []),
   ];
 }
 
@@ -158,9 +178,11 @@ export function WifiTab({
   const titleId = useId();
   const latest = useMemo(() => latestWifiList(history), [history]);
   const networks = useMemo(() => [...(latest?.networks ?? [])].sort(connectedThenName), [latest]);
-  const cols = useMemo(() => columns(intl), [intl]);
   const tooOld = versionAtLeast(agentVersion, WIFI_NETWORKS_AGENT) === false;
   const canRead = !!read && !tooOld;
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<SavedNetwork | null>(null);
+  const cols = useMemo(() => columns(intl, canRead ? setRemoving : undefined), [intl, canRead]);
   // Location off at the last read, with an earlier list to show below the note.
   const offEarlier = !!latest?.locationOff && latest.listedAt !== undefined;
 
@@ -196,9 +218,14 @@ export function WifiTab({
               </span>
             ) : null}
             {canRead ? (
-              <Button size="sm" icon={<IconSync />} disabled={read.running} onClick={read.start}>
-                {intl.formatMessage(read.running ? messages.reading : messages.readNow)}
-              </Button>
+              <>
+                <Button size="sm" icon={<IconPlus />} disabled={read.running} onClick={() => setAdding(true)}>
+                  {intl.formatMessage(messages.add)}
+                </Button>
+                <Button size="sm" icon={<IconSync />} disabled={read.running} onClick={read.start}>
+                  {intl.formatMessage(read.running ? messages.reading : messages.readNow)}
+                </Button>
+              </>
             ) : null}
           </>
         }
@@ -238,6 +265,26 @@ export function WifiTab({
       ) : (
         <Table aria-label={intl.formatMessage(messages.table)} columns={cols} rows={networks} rowKey={(n) => String(n.networkId)} minWidth={560} />
       )}
+      {canRead ? (
+        <>
+          <AddNetworkDialog
+            open={adding}
+            onCancel={() => setAdding(false)}
+            onSave={(n) => {
+              setAdding(false);
+              read.run(intl.formatMessage(messages.saveLabel), saveRequest(n));
+            }}
+          />
+          <RemoveNetworkDialog
+            network={removing}
+            onCancel={() => setRemoving(null)}
+            onRemove={(n) => {
+              setRemoving(null);
+              read.run(intl.formatMessage(messages.removeLabel), removeRequest(n));
+            }}
+          />
+        </>
+      ) : null}
     </Card>
   );
 }

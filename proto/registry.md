@@ -62,7 +62,7 @@ advertises `tier: "none"` until the `:remote` module is implemented, so no `remo
 
 ### device
 Device actions (`DeviceAction.ADVERTISED_KEYS`). For each, the command type and the token are the same
-string, except `configApply`, `kioskClearPinLockout` and `wifiNetworks`.
+string, except `configApply`, `kioskClearPinLockout`, `wifiNetworks` and `wifiNetworksEdit`.
 
 | key | token | command |
 |-----|-------|---------|
@@ -80,6 +80,7 @@ string, except `configApply`, `kioskClearPinLockout` and `wifiNetworks`.
 | `locationOff` | `device.locationOff` | `device.locationMode` with `mode: "off"` (1.4: the agent honours `off`; older agents read it as passive) |
 | `kioskClearPinLockout` | `device.kioskClearPinLockout` | `kiosk.clearPinLockout` (1.11, agent 0.5.0) |
 | `wifiNetworks` | `device.wifiNetworks` | `wifi.list` (1.13, agent 0.7.0) |
+| `wifiNetworksEdit` | `device.wifiNetworksEdit` | `wifi.save`, `wifi.remove` (1.13, agent 0.7.0) |
 
 ## Command types
 
@@ -106,6 +107,8 @@ can arrive first or alone. Agents must not rely on the order: each command stand
 | `kiosk.exit` | — | none |
 | `kiosk.clearPinLockout` | `device.kioskClearPinLockout` | none (1.11): clears the exit PIN's wrong-PIN count and any lockout; the device stays in kiosk. Result `done` with a detail saying what it cleared (also when there was nothing), `failed` when the cleared count couldn't be saved |
 | `wifi.list` | `device.wifiNetworks` | none (1.13). Result `done` with detail `{ networks: [{ networkId, ssid, security, hidden?, macRandomization?, proxy?, connected? }], locationOff? }`: every saved network as the Device Owner sees it (`WifiManager.getConfiguredNetworks`), never a password (Android masks them). `security`: `open`, `wep`, `wpa`, `wpa3`, `owe`, `eap` or `other`; `macRandomization` (`none`, `persistent`, `nonPersistent`, `auto`) only on Android 13+; `proxy` `{ host, port, exclusions }` or `{ pacUrl }`. Android lists nothing while Location is off: then `locationOff: true` and no networks. `failed` with the reason when the agent isn't Device Owner, has no location permission, or the device has no Wi-Fi |
+| `wifi.save` | `device.wifiNetworksEdit` | `{ ssid, security, password?, hidden? }` (1.13): saves a network (`WifiNetworkSpec`); `security` is `open`, `wpa` (WPA/WPA2 personal; `password` 8 to 63 printable ASCII characters or 64 hex digits) or `wpa3` (Android 11+; 8 to 63 characters); `ssid` at most 32 bytes. A saved network with the same name and security is replaced. Result `done` with the `wifi.list` detail after the change (none when the list can't be read, e.g. Location off), `failed` with the reason. The password is kept in the command's stored payload, which the server never returns to the console. |
+| `wifi.remove` | `device.wifiNetworksEdit` | `{ networkId, ssid? }` (1.13): removes a saved network, the user's own too. `failed` while the device is connected to it and has no other validated network (`ssid` finds the connection when Android hides its network id), so the device stays reachable. Result as `wifi.save`. |
 | `device.lock` | `device.lock` | none |
 | `device.reboot` | `device.reboot` | none (DO). The agent saves `done: rebooting` before the reboot and sends it on the first check-in after boot; a refusal (such as during a phone call) is `failed` with a plain detail |
 | `device.lockscreenMessage` | `device.lockscreenMessage` | `{ message }` (empty clears it) |

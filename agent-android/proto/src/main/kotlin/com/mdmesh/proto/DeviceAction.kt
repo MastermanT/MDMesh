@@ -58,10 +58,19 @@ object DeviceAction {
     const val WIFI_LIST = "wifi.list"
     const val WIFI_NETWORKS_KEY = "wifiNetworks"
 
+    /**
+     * Save a Wi-Fi network (payload: a [WifiNetworkSpec]) or remove one (payload: `{ networkId, ssid? }`), protocol
+     * 1.13. The result detail is the [WifiNetworksResult] after the change. Advertised as device key
+     * [WIFI_NETWORKS_EDIT_KEY].
+     */
+    const val WIFI_SAVE = "wifi.save"
+    const val WIFI_REMOVE = "wifi.remove"
+    const val WIFI_NETWORKS_EDIT_KEY = "wifiNetworksEdit"
+
     /** Keys (after the `device.` prefix) advertised in `capabilities.device`. */
     val ADVERTISED_KEYS: List<String> = listOf(
         "lock", "reboot", "lockscreenMessage", "alert", "ring", "ringStop",
         "passcodeReset", "wipe", "powerMode", "locationMode", "configApply", LOCATION_OFF_KEY,
-        KIOSK_CLEAR_PIN_LOCKOUT_KEY, WIFI_NETWORKS_KEY,
+        KIOSK_CLEAR_PIN_LOCKOUT_KEY, WIFI_NETWORKS_KEY, WIFI_NETWORKS_EDIT_KEY,
     )
 }

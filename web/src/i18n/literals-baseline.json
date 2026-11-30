@@ -11,7 +11,7 @@
   "src/data/configFields.ts": 211,
   "src/data/configOutcomes.ts": 7,
   "src/data/configurationRules.ts": 4,
-  "src/data/deviceActivity.ts": 34,
+  "src/data/deviceActivity.ts": 36,
   "src/data/deviceApps.ts": 1,
   "src/data/fleetHealth.ts": 5,
   "src/data/kiosk.ts": 3,
