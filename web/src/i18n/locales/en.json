@@ -262,6 +262,9 @@
   "device.wifi.locationOff": {
     "defaultMessage": "Location is off on the device"
   },
+  "device.wifi.locationOffEarlier": {
+    "defaultMessage": "Location is off on the device, so the last read listed no networks. The list below is from an earlier read. Turn Location on (the configuration’s Location services), then read the networks again."
+  },
   "device.wifi.locationOffText": {
     "defaultMessage": "Android lists saved networks only while Location is on. Turn it on (the configuration’s Location services), then read the networks again."
   },

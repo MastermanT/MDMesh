@@ -63,11 +63,25 @@ describe('latestWifiList', () => {
     expect(latest?.networks.map((n) => n.ssid)).toEqual(['Office']);
     expect(latest?.locationOff).toBe(false);
     expect(latest?.readAt).toBe(1005);
+    expect(latest?.listedAt).toBe(1005);
   });
 
   it('reports Location off, and null without any list', () => {
     expect(latestWifiList([cmd(1, 'done', '{"locationOff":true}')])).toEqual({ networks: [], locationOff: true, readAt: 1001 });
     expect(latestWifiList([cmd(1, 'failed', 'x')])).toBeNull();
+  });
+
+  it('keeps the earlier list when the newest read found Location off', () => {
+    const history = [
+      cmd(7, 'done', '{"locationOff":true}'),
+      cmd(6, 'done', '{"locationOff":true}'),
+      cmd(5, 'done', JSON.stringify({ networks: [{ networkId: 1, ssid: 'Office', security: 'wpa' }] })),
+    ];
+    const latest = latestWifiList(history);
+    expect(latest?.locationOff).toBe(true);
+    expect(latest?.networks.map((n) => n.ssid)).toEqual(['Office']);
+    expect(latest?.readAt).toBe(1007);
+    expect(latest?.listedAt).toBe(1005);
   });
 });
 

@@ -30,11 +30,14 @@ export interface SavedNetwork {
 }
 
 export interface WifiList {
+  /** The networks of the newest list Android gave, an earlier read's when the newest found Location off. */
   networks: SavedNetwork[];
-  /** Location was off on the device, so Android listed no networks. */
+  /** Location was off on the device at the newest read, so Android listed no networks then. */
   locationOff: boolean;
-  /** The server's completion time of the command. */
+  /** The server's completion time of the newest read. */
   readAt?: number;
+  /** When `networks` were listed: the newest read's time, or the earlier read's. Absent when no read listed any. */
+  listedAt?: number;
 }
 
 const SECURITIES: readonly string[] = ['open', 'wep', 'wpa', 'wpa3', 'owe', 'eap', 'other'];
@@ -84,24 +87,35 @@ export function normaliseNetworks(v: unknown): SavedNetwork[] {
   return out;
 }
 
+/** A finished wifi.list's result, or null when it doesn't parse. */
+function parseList(c: CommandHistoryItem): { networks: unknown; locationOff: boolean } | null {
+  if (c.type !== WIFI_LIST || c.status !== 'done' || !c.detail) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(c.detail);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const { networks, locationOff } = parsed as Record<string, unknown>;
+  return { networks, locationOff: locationOff === true };
+}
+
 /**
- * The newest finished wifi.list in the history (newest first, as the server sends it) whose result parses. Null when
+ * The newest finished wifi.list in the history (newest first, as the server sends it) whose result parses. When it
+ * found Location off, the networks are the newest earlier list's, so the tab keeps showing what it last knew. Null when
  * there is none in the recent commands the server sends.
  */
 export function latestWifiList(history: readonly CommandHistoryItem[]): WifiList | null {
+  let newest: WifiList | null = null;
   for (const c of history) {
-    if (c.type !== WIFI_LIST || c.status !== 'done' || !c.detail) continue;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(c.detail);
-    } catch {
-      continue;
-    }
-    if (!parsed || typeof parsed !== 'object') continue;
-    const { networks, locationOff } = parsed as Record<string, unknown>;
-    return { networks: normaliseNetworks(networks), locationOff: locationOff === true, readAt: c.completedAt };
+    const read = parseList(c);
+    if (!read) continue;
+    if (!newest) newest = { networks: [], locationOff: read.locationOff, readAt: c.completedAt };
+    if (read.locationOff) continue;
+    return { ...newest, networks: normaliseNetworks(read.networks), listedAt: c.completedAt };
   }
-  return null;
+  return newest;
 }
 
 /** The connected network first, then by name, ignoring case and accents. */
