@@ -77,6 +77,8 @@ class CheckInCoordinator @Inject constructor(
     private val wipeHold: FactoryResetWipeHold = FactoryResetWipeHold(),
     /** The batch's app installs, each until it ends: the kiosk launcher waits for a pinned app that is among them. */
     private val pendingInstalls: PendingInstalls = PendingInstalls(),
+    /** The saved Wi-Fi networks for each check-in, the list only when it changed. */
+    private val wifiNetworks: WifiNetworksReporter = WifiNetworksReporter.NONE,
 ) {
 
     @VisibleForTesting
@@ -232,6 +234,7 @@ class CheckInCoordinator @Inject constructor(
         val matrix = capabilitySource.matrix(deviceId)
         val acks = pending.drain()
         val bufferedEvents = eventSink.drain(eventBatch)
+        val wifiReport = runCatching { wifiNetworks.report() }.getOrNull()
 
         sending()
         val response = try {
@@ -245,6 +248,7 @@ class CheckInCoordinator @Inject constructor(
                     telemetry = runCatching { telemetrySource.snapshot() }.getOrNull(),
                     events = bufferedEvents,
                     hardwareId = runCatching { hardwareIdSource.get() }.getOrNull(),
+                    wifiNetworks = wifiReport,
                 ),
             )
         } catch (t: Throwable) {
@@ -263,6 +267,7 @@ class CheckInCoordinator @Inject constructor(
         syncStatus.recordSuccess()
         pending.delivered(data.resultsAccepted)
         eventSink.delivered(data.eventsAccepted)
+        wifiNetworks.answered(wifiReport, data.wifiNetworksWanted)
         // A server that says how many events it took (protocol 1.12) takes up to the whole buffer; one that doesn't (an
         // older one, or after a rollback) keeps only the first 100.
         eventBatch = if (data.eventsAccepted != null) EventLog.CAP else EventLog.OLD_SERVER_EVENTS

@@ -69,6 +69,8 @@ data class AgentCheckInRequest(
     val events: List<TelemetryEventDto> = emptyList(),
     /** Same stable device id as enroll — lets already-enrolled devices backfill it. */
     val hardwareId: String? = null,
+    /** The saved Wi-Fi networks, the list only when it changed (protocol 1.13). Absent when they can't be read. */
+    val wifiNetworks: WifiNetworksReport? = null,
 )
 
 /** Compact device-state snapshot (device -> server) reported on each check-in. */
@@ -108,6 +110,11 @@ data class AgentCheckInResponse(
      * the agent sends the rest on the next check-in. Null (servers before protocol 1.12): the first 100.
      */
     val eventsAccepted: Int? = null,
+    /**
+     * True when the server has no list for the reported `wifiNetworks.hash` (protocol 1.13): the agent sends the whole
+     * list on its next check-in.
+     */
+    val wifiNetworksWanted: Boolean? = null,
 ) {
     companion object {
         const val INSTALL_INTEGRITY_REQUIRED: String = "required"

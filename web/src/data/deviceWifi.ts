@@ -1,6 +1,6 @@
 // A device's saved Wi-Fi networks, from its wifi.list results in command history (protocol 1.13, agent 0.7.0).
 // Device-supplied JSON, so every field is checked before the page reads it.
-import type { CommandHistoryItem } from '../api/commands';
+import type { CommandHistoryItem, DeviceState } from '../api/commands';
 
 export const WIFI_LIST = 'wifi.list';
 /** The capability token an agent that answers wifi.list advertises; the server holds the command from others. */
@@ -116,6 +116,45 @@ export function latestWifiList(history: readonly CommandHistoryItem[]): WifiList
     return { ...newest, networks: normaliseNetworks(read.networks), listedAt: c.completedAt };
   }
   return newest;
+}
+
+/**
+ * The list the device reports on check-in (protocol 1.13), as of its last check-in. The report leaves out which
+ * network is connected (it changes with every switch), so `connectedSsid` (the telemetry's) marks it. Null when the
+ * device has reported none (an older agent).
+ */
+export function reportedWifiList(state: DeviceState | null | undefined, connectedSsid?: string | null): WifiList | null {
+  if (!state?.wifiNetworks && !state?.wifiLocationOff) return null;
+  let parsed: unknown;
+  try {
+    parsed = state.wifiNetworks ? JSON.parse(state.wifiNetworks) : undefined;
+  } catch {
+    parsed = undefined;
+  }
+  const networks = normaliseNetworks(parsed).map((n) => ({ ...n, connected: !!connectedSsid && n.ssid === connectedSsid }));
+  const locationOff = state.wifiLocationOff === true;
+  const readAt = state.updatedAt ?? undefined;
+  const listedAt = parsed === undefined ? undefined : locationOff ? (state.wifiNetworksAt ?? undefined) : readAt;
+  return { networks, locationOff, readAt, listedAt };
+}
+
+/**
+ * The newer of the device's reported list and the latest wifi.list in the history. When that one found Location off
+ * with no earlier list of its own, the other's list stays shown under the note.
+ */
+export function currentWifiList(
+  history: readonly CommandHistoryItem[],
+  state: DeviceState | null | undefined,
+  connectedSsid?: string | null,
+): WifiList | null {
+  const read = latestWifiList(history);
+  const reported = reportedWifiList(state, connectedSsid);
+  if (!read || !reported) return read ?? reported;
+  const [newer, older] = (read.readAt ?? 0) > (reported.readAt ?? 0) ? [read, reported] : [reported, read];
+  if (newer.listedAt === undefined && older.listedAt !== undefined) {
+    return { ...newer, networks: older.networks, listedAt: older.listedAt };
+  }
+  return newer;
 }
 
 /** The connected network first, then by name, ignoring case and accents. */

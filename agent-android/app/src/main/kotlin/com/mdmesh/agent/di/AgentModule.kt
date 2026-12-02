@@ -59,7 +59,10 @@ import com.mdmesh.core.sync.HardwareIdSource
 import com.mdmesh.core.sync.KioskGuardWorker
 import com.mdmesh.core.sync.LastCheckIn
 import com.mdmesh.core.sync.PendingResults
+import com.mdmesh.core.sync.SavedWifiNetworksReporter
+import com.mdmesh.core.sync.SharedPrefsAcceptedWifiHash
 import com.mdmesh.core.sync.SharedPrefsLastCheckIn
+import com.mdmesh.core.sync.WifiNetworksReporter
 import com.mdmesh.core.sync.WipeHoldExpiryWorker
 import com.mdmesh.core.install.InstallManager
 import com.mdmesh.core.install.PendingInstalls
@@ -451,10 +454,19 @@ object AgentModule {
     fun provideKioskClearPinLockoutHandler(gate: ExitPinGate): CommandHandler = KioskClearPinLockoutHandler(gate)
 
     @Provides @IntoSet
-    fun provideWifiListHandler(@ApplicationContext context: Context, handle: DpmHandle): CommandHandler {
-        val networks = SavedWifiNetworks(context, isDeviceOwner = { handle.dpm.isDeviceOwnerApp(context.packageName) })
-        return WifiListHandler(networks::read)
-    }
+    fun provideWifiListHandler(networks: SavedWifiNetworks): CommandHandler = WifiListHandler(networks::read)
+
+    @Provides
+    fun provideSavedWifiNetworks(@ApplicationContext context: Context, handle: DpmHandle): SavedWifiNetworks =
+        SavedWifiNetworks(context, isDeviceOwner = { handle.dpm.isDeviceOwnerApp(context.packageName) })
+
+    /** The saved networks on every check-in, the list only when it changed (protocol 1.13). */
+    @Provides
+    @Singleton
+    fun provideWifiNetworksReporter(
+        @ApplicationContext context: Context,
+        networks: SavedWifiNetworks,
+    ): WifiNetworksReporter = SavedWifiNetworksReporter(networks::read, SharedPrefsAcceptedWifiHash(context))
 
     @Provides
     @IntoSet

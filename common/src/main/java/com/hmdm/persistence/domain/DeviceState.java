@@ -40,6 +40,14 @@ public class DeviceState implements Serializable {
      * null for a device enrolled since, until its first check-in has decided its whole set.
      */
     private String appsRevision;
+    /** The saved Wi-Fi networks the device last reported (a JSON array, protocol 1.13); null until it reports. */
+    private String wifiNetworks;
+    /** The agent's hash of {@link #wifiNetworks}. */
+    private String wifiNetworksHash;
+    /** When {@link #wifiNetworks} arrived. */
+    private Long wifiNetworksAt;
+    /** Location was off at the device's last report, so Android listed nothing and {@link #wifiNetworks} stayed. */
+    private Boolean wifiLocationOff;
 
     public String getDeviceNumber() { return deviceNumber; }
     public void setDeviceNumber(String v) { this.deviceNumber = v; }
@@ -79,4 +87,12 @@ public class DeviceState implements Serializable {
     public void setConfigAgentVersion(String v) { this.configAgentVersion = v; }
     public String getAppsRevision() { return appsRevision; }
     public void setAppsRevision(String v) { this.appsRevision = v; }
+    public String getWifiNetworks() { return wifiNetworks; }
+    public void setWifiNetworks(String v) { this.wifiNetworks = v; }
+    public String getWifiNetworksHash() { return wifiNetworksHash; }
+    public void setWifiNetworksHash(String v) { this.wifiNetworksHash = v; }
+    public Long getWifiNetworksAt() { return wifiNetworksAt; }
+    public void setWifiNetworksAt(Long v) { this.wifiNetworksAt = v; }
+    public Boolean getWifiLocationOff() { return wifiLocationOff; }
+    public void setWifiLocationOff(Boolean v) { this.wifiLocationOff = v; }
 }

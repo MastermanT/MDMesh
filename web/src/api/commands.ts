@@ -298,6 +298,13 @@ export interface DeviceState {
   /** Server-owned kiosk-command sequence and the generation of the latest on-device kiosk return. */
   kioskGeneration?: number | null;
   kioskReturnGeneration?: number | null;
+  /**
+   * The saved Wi-Fi networks the device reports on check-in (protocol 1.13): a JSON array of wifi.list entries, when
+   * it arrived, and whether Location was off at the last check-in (the list then stays).
+   */
+  wifiNetworks?: string | null;
+  wifiNetworksAt?: number | null;
+  wifiLocationOff?: boolean | null;
 }
 
 export interface CommandHistoryItem {

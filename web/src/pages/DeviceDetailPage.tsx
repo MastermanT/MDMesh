@@ -1170,7 +1170,14 @@ export function DeviceDetailPage() {
           />
         ),
         wifi: (
-          <WifiTab history={history} loaded={historyLoaded} read={canEdit && !wiped ? wifiList : undefined} agentVersion={ds?.agentVersion} />
+          <WifiTab
+            history={history}
+            loaded={historyLoaded}
+            read={canEdit && !wiped ? wifiList : undefined}
+            agentVersion={ds?.agentVersion}
+            state={ds}
+            connectedSsid={typeof tele?.dynamic?.wifiSsid === 'string' ? tele.dynamic.wifiSsid : undefined}
+          />
         ),
         activity: (
           <ActivityTab events={events} eventsLoaded={eventsLoaded} commands={history} commandsLoaded={historyLoaded} now={now} />

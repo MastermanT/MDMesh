@@ -189,6 +189,21 @@ public class AgentCommandDAO {
         return stateMapper.findByDeviceNumber(deviceNumber);
     }
 
+    /** The stored Wi-Fi report's hash and Location off flag (only those), or null without a state row. */
+    public DeviceState getWifiNetworksHash(String deviceNumber) {
+        return stateMapper.findWifiNetworksHash(deviceNumber);
+    }
+
+    /** Store a reported Wi-Fi list (a JSON array) with its hash, received at {@code at}. */
+    public void storeWifiNetworks(String deviceNumber, String networks, String hash, long at) {
+        DeviceGoneException.guard(deviceNumber, () -> stateMapper.storeWifiNetworks(deviceNumber, networks, hash, at));
+    }
+
+    /** Record whether Location was off at the device's Wi-Fi report. */
+    public void setWifiLocationOff(String deviceNumber, boolean off) {
+        stateMapper.updateWifiLocationOff(deviceNumber, off);
+    }
+
     /** Baseline the agent version for config resync (see ConfigReconciler). */
     public void updateConfigAgentVersion(String deviceNumber, String version) {
         stateMapper.updateConfigAgentVersion(deviceNumber, version);

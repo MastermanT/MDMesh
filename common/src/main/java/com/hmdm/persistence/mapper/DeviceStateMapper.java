@@ -42,9 +42,26 @@ public interface DeviceStateMapper {
             "                       ELSE COALESCE(device_state.appliedConfigAt, EXCLUDED.updatedAt) END"})
     void upsert(DeviceState state);
 
-    @Select({"SELECT deviceNumber, battery, charging, locked, kioskActive, androidRelease, lastBootAt, updatedAt, agentVersion, powerMode, telemetry, telemetryAt, appliedConfigRevision, appliedConfigAt, configAgentVersion, appsRevision, kioskGeneration, kioskReturnGeneration " +
+    @Select({"SELECT deviceNumber, battery, charging, locked, kioskActive, androidRelease, lastBootAt, updatedAt, agentVersion, powerMode, telemetry, telemetryAt, appliedConfigRevision, appliedConfigAt, configAgentVersion, appsRevision, kioskGeneration, kioskReturnGeneration, " +
+            "wifiNetworks, wifiNetworksHash, wifiNetworksAt, wifiLocationOff " +
             "FROM device_state WHERE deviceNumber = #{deviceNumber}"})
     DeviceState findByDeviceNumber(@Param("deviceNumber") String deviceNumber);
+
+    /** What the check-in compares a Wi-Fi report with: the stored hash and the Location off flag. */
+    @Select({"SELECT deviceNumber, wifiNetworksHash, wifiLocationOff FROM device_state WHERE deviceNumber = #{deviceNumber}"})
+    DeviceState findWifiNetworksHash(@Param("deviceNumber") String deviceNumber);
+
+    /** Not part of {@link #upsert}: a reported Wi-Fi list, written only when the device sends one (it changed). */
+    @Update({"INSERT INTO device_state (deviceNumber, updatedAt, wifiNetworks, wifiNetworksHash, wifiNetworksAt, wifiLocationOff) " +
+            "VALUES (#{deviceNumber}, #{at}, #{networks}, #{hash}, #{at}, false) " +
+            "ON CONFLICT (deviceNumber) DO UPDATE SET wifiNetworks = EXCLUDED.wifiNetworks, " +
+            "wifiNetworksHash = EXCLUDED.wifiNetworksHash, wifiNetworksAt = EXCLUDED.wifiNetworksAt, wifiLocationOff = false"})
+    void storeWifiNetworks(@Param("deviceNumber") String deviceNumber, @Param("networks") String networks,
+                           @Param("hash") String hash, @Param("at") long at);
+
+    /** Location turned off or on at the device's Wi-Fi report; the stored list stays. */
+    @Update({"UPDATE device_state SET wifiLocationOff = #{off} WHERE deviceNumber = #{deviceNumber}"})
+    void updateWifiLocationOff(@Param("deviceNumber") String deviceNumber, @Param("off") boolean off);
 
     /** Advance the server-owned kiosk order, invalidate earlier local-return evidence, stamp it on the command. */
     @Update({"WITH g AS (INSERT INTO device_state (deviceNumber, updatedAt, kioskGeneration) " +

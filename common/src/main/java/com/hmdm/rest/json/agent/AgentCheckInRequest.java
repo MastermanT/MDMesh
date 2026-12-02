@@ -43,6 +43,9 @@ public class AgentCheckInRequest {
     /** Buffered lifecycle events flushed on this check-in. */
     private List<AgentTelemetryEvent> events;
 
+    /** The saved Wi-Fi networks, the list only when it changed (protocol 1.13). Absent from older agents. */
+    private AgentWifiNetworksReport wifiNetworks;
+
     public AgentCheckInRequest() {
     }
 }

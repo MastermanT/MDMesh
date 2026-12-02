@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CommandHistoryItem } from '../api/commands';
-import { connectedThenName, latestWifiList, normaliseNetworks } from './deviceWifi';
+import { connectedThenName, currentWifiList, latestWifiList, normaliseNetworks, reportedWifiList } from './deviceWifi';
 
 const cmd = (id: number, status: string, detail: string | null, type = 'wifi.list'): CommandHistoryItem => ({
   id,
@@ -82,6 +82,44 @@ describe('latestWifiList', () => {
     expect(latest?.networks.map((n) => n.ssid)).toEqual(['Office']);
     expect(latest?.readAt).toBe(1007);
     expect(latest?.listedAt).toBe(1005);
+  });
+});
+
+describe('reportedWifiList', () => {
+  const networks = JSON.stringify([{ networkId: 1, ssid: 'Office', security: 'wpa' }, { networkId: 2, ssid: 'Guest', security: 'open' }]);
+
+  it('reads the reported list as of the last check-in, the connected network from the telemetry', () => {
+    const list = reportedWifiList({ wifiNetworks: networks, wifiNetworksAt: 500, updatedAt: 900 } as never, 'Guest');
+    expect(list?.networks.map((n) => [n.ssid, n.connected])).toEqual([['Office', false], ['Guest', true]]);
+    expect(list).toMatchObject({ locationOff: false, readAt: 900, listedAt: 900 });
+  });
+
+  it('keeps the list with when it arrived under Location off, and is null without a report', () => {
+    expect(reportedWifiList({ wifiNetworks: networks, wifiNetworksAt: 500, wifiLocationOff: true, updatedAt: 900 } as never)).toMatchObject({
+      locationOff: true,
+      readAt: 900,
+      listedAt: 500,
+    });
+    expect(reportedWifiList({ wifiLocationOff: true, updatedAt: 900 } as never)).toEqual({ networks: [], locationOff: true, readAt: 900, listedAt: undefined });
+    expect(reportedWifiList({ updatedAt: 900 } as never)).toBeNull();
+    expect(reportedWifiList(null)).toBeNull();
+  });
+});
+
+describe('currentWifiList', () => {
+  const state = { wifiNetworks: JSON.stringify([{ networkId: 1, ssid: 'Reported', security: 'wpa' }]), wifiNetworksAt: 1000, updatedAt: 1003 } as never;
+
+  it('takes the newer of the report and the latest read', () => {
+    expect(currentWifiList([cmd(1, 'done', JSON.stringify({ networks: [{ networkId: 2, ssid: 'Read', security: 'open' }] }))], state)?.networks[0].ssid).toBe('Reported');
+    expect(currentWifiList([cmd(5, 'done', JSON.stringify({ networks: [{ networkId: 2, ssid: 'Read', security: 'open' }] }))], state)?.networks[0].ssid).toBe('Read');
+    expect(currentWifiList([], state)?.networks[0].ssid).toBe('Reported');
+    expect(currentWifiList([cmd(1, 'done', '{"networks":[]}')], null)?.networks).toEqual([]);
+  });
+
+  it('keeps the other list when the newer one found Location off with none of its own', () => {
+    const latest = currentWifiList([cmd(5, 'done', '{"locationOff":true}')], state);
+    expect(latest).toMatchObject({ locationOff: true, readAt: 1005, listedAt: 1003 });
+    expect(latest?.networks[0].ssid).toBe('Reported');
   });
 });
 

@@ -45,3 +45,16 @@ data class WifiNetworksResult(
     val networks: List<WifiNetwork> = emptyList(),
     val locationOff: Boolean = false,
 )
+
+/**
+ * The saved networks as a check-in reports them (protocol 1.13), so the console's Wi-Fi tab stays current without a
+ * `wifi.list`. [hash] identifies the list (`connected` left out, as it changes with every network switch); [networks]
+ * comes only when the hash differs from the last one the server took. [locationOff]: Android listed nothing because
+ * Location is off, so there is no hash and no list, and the server keeps the last one.
+ */
+@Serializable
+data class WifiNetworksReport(
+    val hash: String? = null,
+    val networks: List<WifiNetwork>? = null,
+    val locationOff: Boolean = false,
+)
