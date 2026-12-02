@@ -87,6 +87,9 @@
   "config.wifiNetworks.problem.ssid": {
     "defaultMessage": "Enter a name of 1 to 32 bytes."
   },
+  "config.wifiNetworks.problem.wepKey": {
+    "defaultMessage": "Enter 5 or 13 characters, or 10 or 26 hex digits."
+  },
   "config.wifiNetworks.problem.wpa3Password": {
     "defaultMessage": "Enter a password of 8 to 63 characters (letters, digits and symbols, no accents)."
   },
@@ -108,6 +111,9 @@
   "config.wifiNetworks.security.open": {
     "defaultMessage": "Open (no password)"
   },
+  "config.wifiNetworks.security.wep": {
+    "defaultMessage": "WEP (outdated, not secure)"
+  },
   "config.wifiNetworks.security.wpa": {
     "defaultMessage": "WPA/WPA2 Personal"
   },
@@ -116,6 +122,9 @@
   },
   "config.wifiNetworks.short.open": {
     "defaultMessage": "Open"
+  },
+  "config.wifiNetworks.short.wep": {
+    "defaultMessage": "WEP"
   },
   "config.wifiNetworks.short.wpa": {
     "defaultMessage": "WPA/WPA2"
