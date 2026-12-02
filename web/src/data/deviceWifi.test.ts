@@ -109,6 +109,8 @@ describe('networkProblem', () => {
     expect(networkProblem(n({ password: 'aB'.repeat(32) }))).toBeNull(); // 64 hex digits
     expect(networkProblem(n({ security: 'open', password: '' }))).toBeNull();
     expect(networkProblem(n({ ssid: 'é'.repeat(16) }))).toBeNull(); // 32 bytes
+    expect(networkProblem(n({ security: 'wep', password: 'abcde' }))).toBeNull();
+    expect(networkProblem(n({ security: 'wep', password: '0123456789abcdef0123456789' }))).toBeNull(); // 26 hex digits
   });
 
   it('names the field that is wrong', () => {
@@ -118,6 +120,8 @@ describe('networkProblem', () => {
     expect(networkProblem(n({ password: 'short' }))).toBe('wpaPassword');
     expect(networkProblem(n({ password: 'pässword' }))).toBe('wpaPassword');
     expect(networkProblem(n({ security: 'wpa3', password: 'aB'.repeat(32) }))).toBe('wpa3Password');
+    expect(networkProblem(n({ security: 'wep', password: '12345678' }))).toBe('wepKey');
+    expect(networkProblem(n({ security: 'wep', password: '' }))).toBe('wepKey');
   });
 });
 

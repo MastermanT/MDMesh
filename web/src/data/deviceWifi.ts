@@ -135,7 +135,7 @@ export function connectedThenName(a: SavedNetwork, b: SavedNetwork): number {
 }
 
 /** The security types a network can be saved with (WPA3 needs Android 11 on the device). */
-export type NewNetworkSecurity = 'open' | 'wpa' | 'wpa3';
+export type NewNetworkSecurity = 'open' | 'wep' | 'wpa' | 'wpa3';
 
 /** A network to save, as the Add network form holds it. */
 export interface NewNetwork {
@@ -146,17 +146,20 @@ export interface NewNetwork {
 }
 
 /** What is wrong with a field of a network to save, as the agent checks it too (WifiNetworkWriter.problem). */
-export type NetworkProblem = 'ssid' | 'openPassword' | 'wpaPassword' | 'wpa3Password';
+export type NetworkProblem = 'ssid' | 'openPassword' | 'wepKey' | 'wpaPassword' | 'wpa3Password';
 
 const MAX_SSID_BYTES = 32;
 const PASSPHRASE = /^[\x20-\x7e]{8,63}$/;
 const HEX_KEY = /^[0-9a-fA-F]{64}$/;
+/** A 64- or 128-bit WEP key: 5 or 13 characters, or 10 or 26 hex digits. */
+const WEP_KEY = /^(?:[\x20-\x7e]{5}|[\x20-\x7e]{13}|[0-9a-fA-F]{10}|[0-9a-fA-F]{26})$/;
 
 /** The first problem of `n`, or null when the agent would take it. */
 export function networkProblem(n: NewNetwork): NetworkProblem | null {
   const bytes = new TextEncoder().encode(n.ssid).length;
   if (bytes === 0 || bytes > MAX_SSID_BYTES) return 'ssid';
   if (n.security === 'open') return n.password ? 'openPassword' : null;
+  if (n.security === 'wep') return WEP_KEY.test(n.password) ? null : 'wepKey';
   if (n.security === 'wpa3') return PASSPHRASE.test(n.password) ? null : 'wpa3Password';
   return PASSPHRASE.test(n.password) || HEX_KEY.test(n.password) ? null : 'wpaPassword';
 }
