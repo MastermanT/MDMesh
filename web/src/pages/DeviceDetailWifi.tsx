@@ -52,6 +52,11 @@ const messages = defineMessages({
     defaultMessage:
       'Android lists saved networks only while Location is on. Turn it on (the configuration’s Location services), then read the networks again.',
   },
+  locationOffEarlier: {
+    id: 'device.wifi.locationOffEarlier',
+    defaultMessage:
+      'Location is off on the device, so the last read listed no networks. The list below is from an earlier read. Turn Location on (the configuration’s Location services), then read the networks again.',
+  },
   none: { id: 'device.wifi.none', defaultMessage: 'The device has no saved networks' },
   table: { id: 'device.wifi.table', defaultMessage: 'Saved Wi-Fi networks' },
   colNetwork: { id: 'device.wifi.col.network', defaultMessage: 'Network' },
@@ -156,12 +161,14 @@ export function WifiTab({
   const cols = useMemo(() => columns(intl), [intl]);
   const tooOld = versionAtLeast(agentVersion, WIFI_NETWORKS_AGENT) === false;
   const canRead = !!read && !tooOld;
+  // Location off at the last read, with an earlier list to show below the note.
+  const offEarlier = !!latest?.locationOff && latest.listedAt !== undefined;
 
   let empty: { title: string; text?: string } | null = null;
   if (!latest) {
     const text = intl.formatMessage(messages.noListText);
     empty = { title: intl.formatMessage(messages.noList), text: canRead ? `${text} ${intl.formatMessage(messages.noListAsk)}` : text };
-  } else if (latest.locationOff) {
+  } else if (latest.locationOff && !offEarlier) {
     empty = { title: intl.formatMessage(messages.locationOff), text: intl.formatMessage(messages.locationOffText) };
   } else if (networks.length === 0) {
     empty = { title: intl.formatMessage(messages.none) };
@@ -177,13 +184,13 @@ export function WifiTab({
         subtitle={intl.formatMessage(messages.subtitle)}
         actions={
           <>
-            {latest && !latest.locationOff ? (
+            {latest && (!latest.locationOff || offEarlier) ? (
               <span className="v2-device-meta">
                 {intl.formatMessage(countMessage, { count: networks.length })}
-                {latest.readAt ? (
+                {latest.listedAt ? (
                   <>
                     {' · '}
-                    <FormattedMessage {...messages.listed} /> <RelativeTime value={latest.readAt} />
+                    <FormattedMessage {...messages.listed} /> <RelativeTime value={latest.listedAt} />
                   </>
                 ) : null}
               </span>
@@ -196,8 +203,13 @@ export function WifiTab({
           </>
         }
       />
-      {read?.error || read?.running || (read && tooOld) ? (
+      {read?.error || read?.running || (read && tooOld) || offEarlier ? (
         <div className="v2-device-apps__body">
+          {offEarlier ? (
+            <Callout tone="warn" icon={<IconWarning size={16} />}>
+              <FormattedMessage {...messages.locationOffEarlier} />
+            </Callout>
+          ) : null}
           {read && tooOld ? (
             <Callout tone="warn" icon={<IconWarning size={16} />}>
               <FormattedMessage {...tooOldMessage} values={{ version: WIFI_NETWORKS_AGENT }} />
