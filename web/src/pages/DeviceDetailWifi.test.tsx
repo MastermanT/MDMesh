@@ -84,6 +84,15 @@ describe('the Wi-Fi tab', () => {
     await settled();
   });
 
+  it('keeps the earlier list below the note when the last read found Location off', async () => {
+    openWifi({ history: [list(9, 'done', { locationOff: true }), list(5, 'done', NETWORKS)] });
+    await within(await screen.findByRole('tabpanel')).findByRole('table');
+    expect(within(panel()).getByText(/^Location is off on the device, so the last read listed no networks\./)).toBeTruthy();
+    expect(rows().map((r) => r[0])).toEqual(['OfficeConnectedHidden', 'Guest', 'Warehouse']);
+    expect(within(panel()).getByText('3 networks', { exact: false })).toBeTruthy();
+    await settled();
+  });
+
   it('offers Read networks to a role with edit_devices, not to one without', async () => {
     openWifi({ user: ROLES.observer, history: [list(9, 'done', NETWORKS)] });
     await within(await screen.findByRole('tabpanel')).findByRole('table');
