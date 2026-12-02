@@ -46,6 +46,12 @@ public class AgentCheckInResponse {
      */
     private Integer eventsAccepted;
 
+    /**
+     * True when the server has no list for the reported {@code wifiNetworks.hash}: the agent sends the whole list on its
+     * next check-in. Additive (protocol 1.13): older agents send no report and never get it.
+     */
+    private Boolean wifiNetworksWanted;
+
     public AgentCheckInResponse() {
     }
 

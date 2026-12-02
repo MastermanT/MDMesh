@@ -135,6 +135,15 @@ A server without `eventsAccepted` stores the first 100 and drops the rest withou
 batch a check-in is sending; past that it drops the oldest and puts one `eventsDropped` event in front, whose `detail`
 starts with how many it dropped.
 
+`wifiNetworks` (protocol 1.13) reports the saved Wi-Fi networks on every check-in, for the console's Wi-Fi tab:
+`hash` (SHA-256 hex of the list sorted by `networkId`, `connected` left out, as it changes with every network switch)
+always, and `networks` (the `wifi.list` entries, without `connected`) only when the hash differs from the last one the
+server took. While Android lists nothing because Location is off, it is `{ "locationOff": true }` and the server keeps
+the last list. The agent leaves it out when it can't read the networks (not Device Owner, no location permission). The
+server writes `device_state` only when something changed, and stores a list of at most 64 KiB. When only a hash comes
+and the server has no list for it, the response's `wifiNetworksWanted: true` makes the agent send the list on its next
+check-in. The agent takes a list as accepted once a check-in carrying it succeeds without that flag.
+
 Delivery is at least once: a check-in that fails or loses its response after the server stored its events makes the
 agent send them again, and the server doesn't recognise a resent event, so the timeline can show one twice.
 

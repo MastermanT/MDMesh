@@ -1,9 +1,9 @@
 import { useId, useMemo } from 'react';
 import { defineMessage, defineMessages, FormattedMessage, useIntl, type IntlShape } from 'react-intl';
-import type { CommandHistoryItem, QueueCommandRequest } from '../api/commands';
+import type { CommandHistoryItem, DeviceState, QueueCommandRequest } from '../api/commands';
 import {
   connectedThenName,
-  latestWifiList,
+  currentWifiList,
   WIFI_LIST,
   WIFI_NETWORKS_AGENT,
   WIFI_NETWORKS_CAPABILITY,
@@ -139,24 +139,29 @@ export function useWifiList(number: string | undefined, history: readonly Comman
 }
 
 /**
- * The device's saved Wi-Fi networks from its latest wifi.list in the polled history. Read networks (`read`, only for a
- * role with edit_devices) asks the device again; it needs agent WIFI_NETWORKS_AGENT, the server holds the command from
- * older agents, so the button is left out for a device that reports an older one.
+ * The device's saved Wi-Fi networks: the newer of the list it reports on check-in (`state`, with `connectedSsid` from
+ * its telemetry) and its latest wifi.list in the polled history. Read networks (`read`, only for a role with
+ * edit_devices) asks the device now; it needs agent WIFI_NETWORKS_AGENT, the server holds the command from older
+ * agents, so the button is left out for a device that reports an older one.
  */
 export function WifiTab({
   history,
   loaded,
   read,
   agentVersion,
+  state,
+  connectedSsid,
 }: {
   history: readonly CommandHistoryItem[];
   loaded: boolean;
   read?: CommandReadState;
   agentVersion?: string | null;
+  state?: DeviceState | null;
+  connectedSsid?: string | null;
 }) {
   const intl = useIntl();
   const titleId = useId();
-  const latest = useMemo(() => latestWifiList(history), [history]);
+  const latest = useMemo(() => currentWifiList(history, state, connectedSsid), [history, state, connectedSsid]);
   const networks = useMemo(() => [...(latest?.networks ?? [])].sort(connectedThenName), [latest]);
   const cols = useMemo(() => columns(intl), [intl]);
   const tooOld = versionAtLeast(agentVersion, WIFI_NETWORKS_AGENT) === false;

@@ -3380,4 +3380,15 @@
         <rollback>ALTER TABLE device_state DROP COLUMN telemetryAt;</rollback>
     </changeSet>
 
+    <changeSet id="26.12.02-deviceState-wifiNetworks" author="MastermanT" context="common">
+        <comment>Column,new: device_state#wifiNetworks, #wifiNetworksHash, #wifiNetworksAt and #wifiLocationOff, the
+            saved Wi-Fi networks the device last reported on check-in (protocol 1.13): the list as a JSON array, its
+            hash, when it arrived, and whether Location was off at the last report (Android then lists nothing, so the
+            list stays). The agent sends the list only when its hash changes. NULL until a device reports one.</comment>
+        <sql>ALTER TABLE device_state ADD COLUMN wifiNetworks TEXT, ADD COLUMN wifiNetworksHash VARCHAR(64),
+            ADD COLUMN wifiNetworksAt BIGINT, ADD COLUMN wifiLocationOff BOOLEAN;</sql>
+        <rollback>ALTER TABLE device_state DROP COLUMN wifiNetworks, DROP COLUMN wifiNetworksHash,
+            DROP COLUMN wifiNetworksAt, DROP COLUMN wifiLocationOff;</rollback>
+    </changeSet>
+
 </databaseChangeLog>

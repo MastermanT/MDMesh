@@ -31,6 +31,10 @@ New
   again. Needs agent 0.7.0, and Location turned on on the device: Android lists saved networks only then. With
   Location off, the tab says so and keeps showing the last list it got. Passwords aren't shown: Android never gives
   them to apps.
+- Device page, Wi-Fi tab: the list stays current by itself. The agent reports its saved networks on every check-in,
+  sending the list only when it changed, so there is nothing to press and nothing piles up in Activity; Read networks
+  still asks the device right away. The server now keeps the names of every saved network on each device, the user's
+  own included.
 
 Fixes
 - Uploading a bundletool `.apks` that has `splits/` next to `standalones/` or `instant/` no longer installs those APKs
@@ -120,6 +124,8 @@ Under the hood
   An app permission the configuration dropped stops counting for the kiosk guard as soon as it is released, even
   when another rule in the same configuration failed.
 - Agent protocol 1.13: the `wifi.list` command and the `wifiNetworks` device capability (additive).
+- Agent protocol 1.13: check-in request `wifiNetworks` (the saved networks' hash, the list only when it changed) and
+  response `wifiNetworksWanted` (additive). The database gets four `device_state` columns for it on the first start.
 
 ## v0.6.3 — 2026-12-07
 

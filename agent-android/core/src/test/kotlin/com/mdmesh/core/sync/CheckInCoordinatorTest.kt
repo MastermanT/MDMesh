@@ -10,6 +10,8 @@ import com.mdmesh.proto.AgentCheckInResponse
 import com.mdmesh.proto.CommandEnvelope
 import com.mdmesh.proto.CommandResult
 import com.mdmesh.proto.CommandStatus
+import com.mdmesh.proto.WifiNetwork
+import com.mdmesh.proto.WifiNetworksResult
 import com.mdmesh.core.net.ResponseEnvelope
 import com.mdmesh.policy.factoryreset.FactoryResetWipeHold
 import kotlinx.coroutines.CompletableDeferred
@@ -93,6 +95,7 @@ class CheckInCoordinatorTest {
         identity: FakeIdentity = FakeIdentity(initialId = identityId, initialSecret = "sek-1"),
         wipeHold: FactoryResetWipeHold = FactoryResetWipeHold(),
         extraHandlers: List<CommandHandler> = emptyList(),
+        wifiNetworks: WifiNetworksReporter = WifiNetworksReporter.NONE,
     ): CheckInCoordinator {
         val eventSink = events ?: object : com.mdmesh.core.telemetry.EventSink {
             override fun record(type: String, detail: String?) {}
@@ -118,6 +121,7 @@ class CheckInCoordinatorTest {
             installIntegrity = installIntegrity,
             ioDispatcher = ioDispatcher,
             wipeHold = wipeHold,
+            wifiNetworks = wifiNetworks,
         )
     }
 
@@ -145,6 +149,41 @@ class CheckInCoordinatorTest {
         assertEquals(1, buffered.size)
         assertEquals("c1", buffered.first().commandId)
         assertEquals(CommandStatus.DONE, buffered.first().status)
+    }
+
+    @Test
+    fun `the saved networks ride the check-in, and the server's answer decides what was accepted`() = runTest {
+        val accepted = InMemoryAcceptedWifiHash()
+        val reporter = SavedWifiNetworksReporter(
+            { WifiNetworksResult(listOf(WifiNetwork(networkId = 1, ssid = "Office", security = "wpa"))) },
+            accepted,
+        )
+        val api = FakeMdmApi()
+        val coordinator = coordinator(api, PendingResults(), wifiNetworks = reporter)
+
+        coordinator.runOnce()
+        val first = api.checkInRequests.last().wifiNetworks
+        assertEquals(listOf("Office"), first?.networks?.map { it.ssid })
+        assertEquals(first?.hash, accepted.value)
+
+        coordinator.runOnce()
+        assertNull("unchanged: the hash only", api.checkInRequests.last().wifiNetworks?.networks)
+
+        api.checkInResponse = ResponseEnvelope(status = "OK", data = AgentCheckInResponse(wifiNetworksWanted = true))
+        coordinator.runOnce()
+        api.checkInResponse = ResponseEnvelope(status = "OK", data = AgentCheckInResponse())
+        coordinator.runOnce()
+        assertNotNull("the server asked for it", api.checkInRequests.last().wifiNetworks?.networks)
+    }
+
+    @Test
+    fun `a failed check-in doesn't count the list as accepted`() = runTest {
+        val accepted = InMemoryAcceptedWifiHash()
+        val reporter = SavedWifiNetworksReporter({ WifiNetworksResult(emptyList()) }, accepted)
+        val api = FakeMdmApi().apply { checkInResponse = ResponseEnvelope(status = "ERROR", message = "down") }
+
+        runCatching { coordinator(api, PendingResults(), wifiNetworks = reporter).runOnce() }
+        assertNull(accepted.value)
     }
 
     @Test

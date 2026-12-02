@@ -1112,7 +1112,14 @@ export function DeviceDetailPage() {
         telemetry: <TelemetryTab telemetry={tele} loaded={teleLoaded} reportedAt={ds?.telemetryAt ?? ds?.updatedAt} waitsForSetup={waitsForSetup} />,
         apps: <AppsTab number={device.number} history={history} loaded={historyLoaded} scan={canEdit && !wiped ? appScan : undefined} />,
         wifi: (
-          <WifiTab history={history} loaded={historyLoaded} read={canEdit && !wiped ? wifiList : undefined} agentVersion={ds?.agentVersion} />
+          <WifiTab
+            history={history}
+            loaded={historyLoaded}
+            read={canEdit && !wiped ? wifiList : undefined}
+            agentVersion={ds?.agentVersion}
+            state={ds}
+            connectedSsid={typeof tele?.dynamic?.wifiSsid === 'string' ? tele.dynamic.wifiSsid : undefined}
+          />
         ),
         activity: (
           <ActivityTab events={events} eventsLoaded={eventsLoaded} commands={history} commandsLoaded={historyLoaded} now={now} />

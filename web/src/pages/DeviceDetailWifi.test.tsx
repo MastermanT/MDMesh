@@ -3,7 +3,7 @@
 // a stubbed API.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { CommandHistoryItem } from '../api/commands';
+import type { CommandHistoryItem, DeviceState } from '../api/commands';
 import { AppRoutes } from '../App';
 import { ROLES, renderInConsole, settled, stubApi } from '../test/console';
 
@@ -27,14 +27,16 @@ const NETWORKS = {
 };
 
 /**
- * DEVICE's API with `history` as its command history and `agentVersion` in its state. A queued wifi.list (id 42) is
- * answered with `answer` in the next history read, if given.
+ * DEVICE's API with `history` as its command history and `agentVersion` (plus `state`) in its state, `telemetry` as
+ * its telemetry. A queued wifi.list (id 42) is answered with `answer` in the next history read, if given.
  */
 function openWifi({
   history = [] as CommandHistoryItem[],
   answer = undefined as CommandHistoryItem | undefined,
   user = ROLES.superAdmin,
   agentVersion = '0.7.0',
+  state = {} as Partial<DeviceState>,
+  telemetry = null as unknown,
 } = {}) {
   let rows = history;
   const fetch = stubApi((path, init) => {
@@ -42,7 +44,8 @@ function openWifi({
     const post = init?.method === 'POST';
     if (p === '/devices/search') return { devices: { items: [DEVICE], totalItemsCount: 1 }, configurations: {} };
     if (p === `/devices/number/${DEVICE.number}`) return DEVICE;
-    if (p === `/agent/v1/devices/${DEVICE.number}/state`) return { agentVersion, updatedAt: Date.now() };
+    if (p === `/agent/v1/devices/${DEVICE.number}/state`) return { agentVersion, updatedAt: Date.now(), ...state };
+    if (p === `/agent/v1/devices/${DEVICE.number}/telemetry`) return telemetry;
     if (p === `/agent/v1/devices/${DEVICE.number}/commands`) {
       if (!post) return rows;
       if (answer) rows = [answer, ...rows];
@@ -116,6 +119,37 @@ describe('the Wi-Fi tab', () => {
     expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
       { type: 'wifi.list', requiresCapability: 'device.wifiNetworks' },
     ]);
+    await settled();
+  });
+
+  it('shows the list the device reports on check-in, marking the connected network from its telemetry', async () => {
+    const fetch = openWifi({
+      state: { wifiNetworks: JSON.stringify(NETWORKS.networks.map((n) => ({ ...n, connected: false }))), wifiNetworksAt: Date.now() - 86_400_000 },
+      telemetry: { dynamic: { wifiSsid: 'Guest' } },
+    });
+    await within(await screen.findByRole('tabpanel')).findByRole('table');
+    await waitFor(() => expect(rows().map((r) => r[0])).toEqual(['GuestConnected', 'OfficeHidden', 'Warehouse']));
+    expect(within(panel()).getByText('3 networks', { exact: false })).toBeTruthy();
+    // Nothing to press: no wifi.list was queued.
+    expect(fetch.mock.calls.some(([input, init]) => String(input).endsWith('/commands') && init?.method === 'POST')).toBe(false);
+    await settled();
+  });
+
+  it('shows a Read networks answer newer than the last check-in over the report', async () => {
+    openWifi({
+      state: { updatedAt: Date.now() - 600_000, wifiNetworks: JSON.stringify(NETWORKS.networks), wifiNetworksAt: Date.now() - 600_000 },
+      history: [list(9, 'done', { networks: [{ networkId: 5, ssid: 'Fresh', security: 'open' }] })],
+    });
+    await within(await screen.findByRole('tabpanel')).findByRole('table');
+    expect(rows().map((r) => r[0])).toEqual(['Fresh']);
+    await settled();
+  });
+
+  it('keeps the reported list below the note when the device reports Location off', async () => {
+    openWifi({ state: { wifiNetworks: JSON.stringify(NETWORKS.networks), wifiNetworksAt: Date.now() - 3_600_000, wifiLocationOff: true } });
+    await within(await screen.findByRole('tabpanel')).findByRole('table');
+    expect(within(panel()).getByText(/^Location is off on the device, so the last read listed no networks\./)).toBeTruthy();
+    expect(rows()).toHaveLength(3);
     await settled();
   });
 

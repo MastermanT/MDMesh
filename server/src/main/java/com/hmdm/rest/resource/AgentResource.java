@@ -27,6 +27,7 @@ import com.hmdm.rest.json.agent.AgentEnrollRequest;
 import com.hmdm.rest.json.agent.AgentEnrollResponse;
 import com.hmdm.rest.json.agent.AgentProtocol;
 import com.hmdm.rest.json.agent.AgentTelemetryEvent;
+import com.hmdm.rest.json.agent.AgentWifiNetworksReport;
 import com.hmdm.util.AgentCapabilityTokens;
 import com.hmdm.util.CryptoUtil;
 import com.hmdm.util.WindowLimiter;
@@ -98,6 +99,10 @@ public class AgentResource {
     private static final int MAX_AGENT_VERSION_CHARS = 64;
     private static final int MAX_POWER_MODE_CHARS = 16;
     private static final int MAX_TELEMETRY_CHARS = 256 * 1024;
+    /** A reported Wi-Fi list (device_state.wifiNetworks): a few hundred bytes per network, so far more than a device has. */
+    static final int MAX_WIFI_NETWORKS_CHARS = 64 * 1024;
+    /** The agent's hash of its Wi-Fi list: SHA-256 in hex (device_state.wifiNetworksHash). */
+    private static final Pattern WIFI_NETWORKS_HASH = Pattern.compile("[0-9a-f]{64}");
     /**
      * device_state.reportedImeis: the first 4 identity.imei strings of 1-32 printable ASCII characters (one IMEI per
      * SIM slot). The update that added the column fills it from stored telemetry by the same rules.
@@ -459,6 +464,7 @@ public class AgentResource {
             // Append the reported location (dynamic.location) to the device's breadcrumb trail.
             recordLocation(deviceNumber, tel);
         }
+        Boolean wifiNetworksWanted = ingestWifiNetworks(deviceNumber, request.getWifiNetworks());
 
         int eventsAccepted = ingestEvents(device, request.getEvents(),
                 AgentProtocol.atLeast(request.getProtocolVersion(), 1, 12));
@@ -613,6 +619,7 @@ public class AgentResource {
         AgentCheckInResponse response = new AgentCheckInResponse(commands);
         response.setResultsAccepted(resultsAccepted);
         response.setEventsAccepted(eventsAccepted);
+        response.setWifiNetworksWanted(wifiNetworksWanted);
         return Response.OK(response);
     }
 
@@ -625,6 +632,51 @@ public class AgentResource {
             logger.info("Command {} for device {} not refused ({}): another check-in delivered or ended it first",
                     stored.getId(), deviceNumber, reason);
         }
+    }
+
+    /**
+     * The saved Wi-Fi networks the check-in reported (protocol 1.13), written only when something changed: a list (the
+     * agent sends one only when its hash changed) replaces the stored one; Location off sets the flag and keeps the
+     * list; a hash that matches the stored one clears the flag. Returns true (the response's wifiNetworksWanted) when
+     * only a hash came and the server has no list for it, so the agent sends the list next time; null otherwise.
+     */
+    private Boolean ingestWifiNetworks(String deviceNumber, AgentWifiNetworksReport report) {
+        if (report == null) {
+            return null;
+        }
+        com.hmdm.persistence.domain.DeviceState stored = commandDAO.getWifiNetworksHash(deviceNumber);
+        boolean storedOff = stored != null && Boolean.TRUE.equals(stored.getWifiLocationOff());
+        if (Boolean.TRUE.equals(report.getLocationOff())) {
+            if (!storedOff) {
+                unlessRefused(deviceNumber, "wifiLocationOff", () -> commandDAO.setWifiLocationOff(deviceNumber, true));
+            }
+            return null;
+        }
+        String hash = report.getHash();
+        if (hash == null || !WIFI_NETWORKS_HASH.matcher(hash).matches()) {
+            warnIgnored("Device " + deviceNumber, "wifiNetworks.hash", "not a SHA-256 hex string");
+            return null;
+        }
+        JsonNode networks = report.getNetworks();
+        if (networks != null) {
+            String json = networks.isArray() ? withoutNul(networks.toString()) : null;
+            if (json == null || json.length() > MAX_WIFI_NETWORKS_CHARS) {
+                // Not asked for again: the same list would come back. The next change sends a new one.
+                logger.warn("Device {} Wi-Fi list {} — dropped", deviceNumber,
+                        json == null ? "not an array" : "oversized (" + json.length() + " chars)");
+                return null;
+            }
+            unlessRefused(deviceNumber, "wifiNetworks",
+                    () -> commandDAO.storeWifiNetworks(deviceNumber, json, hash, System.currentTimeMillis()));
+            return null;
+        }
+        if (stored == null || !hash.equals(stored.getWifiNetworksHash())) {
+            return Boolean.TRUE;
+        }
+        if (storedOff) {
+            unlessRefused(deviceNumber, "wifiLocationOff", () -> commandDAO.setWifiLocationOff(deviceNumber, false));
+        }
+        return null;
     }
 
     /**
