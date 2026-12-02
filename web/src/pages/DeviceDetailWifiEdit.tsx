@@ -20,6 +20,7 @@ const messages = defineMessages({
   open: { id: 'device.wifi.add.security.open', defaultMessage: 'Open (no password)' },
   wpa: { id: 'device.wifi.add.security.wpa', defaultMessage: 'WPA/WPA2 Personal' },
   wpa3: { id: 'device.wifi.add.security.wpa3', defaultMessage: 'WPA3 Personal (Android 11 or later)' },
+  wep: { id: 'device.wifi.add.security.wep', defaultMessage: 'WEP (outdated, not secure)' },
   cancel: { id: 'device.wifi.add.cancel', defaultMessage: 'Cancel' },
   save: { id: 'device.wifi.add.save', defaultMessage: 'Save network' },
   removeTitle: { id: 'device.wifi.remove.title', defaultMessage: 'Remove the network?' },
@@ -42,6 +43,7 @@ const removeText = defineMessage<{ ssid: string }>({
 const problemMessages = defineMessages<NetworkProblem>({
   ssid: { id: 'device.wifi.add.problem.ssid', defaultMessage: 'Enter a name of 1 to 32 bytes.' },
   openPassword: { id: 'device.wifi.add.problem.openPassword', defaultMessage: 'An open network takes no password.' },
+  wepKey: { id: 'device.wifi.add.problem.wepKey', defaultMessage: 'Enter 5 or 13 characters, or 10 or 26 hex digits.' },
   wpaPassword: {
     id: 'device.wifi.add.problem.wpaPassword',
     defaultMessage: 'Enter 8 to 63 characters (letters, digits and symbols, no accents), or 64 hex digits.',
@@ -112,6 +114,7 @@ export function AddNetworkDialog({ open, onCancel, onSave }: { open: boolean; on
           <Select value={n.security} onChange={(e) => setN({ ...n, security: e.target.value as NewNetworkSecurity, password: '' })}>
             <option value="wpa">{intl.formatMessage(messages.wpa)}</option>
             <option value="wpa3">{intl.formatMessage(messages.wpa3)}</option>
+            <option value="wep">{intl.formatMessage(messages.wep)}</option>
             <option value="open">{intl.formatMessage(messages.open)}</option>
           </Select>
         </Field>
