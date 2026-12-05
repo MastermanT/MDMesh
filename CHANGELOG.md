@@ -21,6 +21,13 @@ Upgrading
   start not lost.
 
 New
+- Switching Bluetooth or USB storage from Block to Not managed now lifts the block on agent 0.7.0. On older agents,
+  choose Allow to lift it. Allow now reports deferred when something other than MDMesh still blocks Bluetooth or USB
+  storage, and Block when Android didn't record the block (thanks @steveclarke for the design).
+- A device's command history says who sent each command: a person, Support, or the server on its own. Users with the
+  settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
+  recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
+  only.
 - Lost mode: **Mark as lost** on a device's page sets a new 6-digit screen-lock PIN, locks the device, shows a
   lock-screen message, switches it to Always-on and Accurate location with Location services on, and can ring it.
   **Reveal PIN** on its page shows the PIN. While lost, it is tracked even when its configuration says Do not track,
@@ -29,15 +36,6 @@ New
   configuration's, and keeps the PIN, sets one you type (not kept on the server), or removes it. Each action and each
   reveal is in the audit log (#268).
 - A passcode reset's new PIN is no longer kept in the server's command list once the device has picked it up.
-
-New
-- Switching Bluetooth or USB storage from Block to Not managed now lifts the block on agent 0.7.0. On older agents,
-  choose Allow to lift it. Allow now reports deferred when something other than MDMesh still blocks Bluetooth or USB
-  storage, and Block when Android didn't record the block (thanks @steveclarke for the design).
-- A device's command history says who sent each command: a person, Support, or the server on its own. Users with the
-  settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
-  recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
-  only.
 
 Fixes
 - Uploading a bundletool `.apks` that has `splits/` next to `standalones/` or `instant/` no longer installs those APKs
