@@ -76,6 +76,14 @@ export const saveRole = (role: UserRole) =>
     permissions: role.permissions.map(({ id }) => ({ id })),
   });
 export const deleteRole = (id: number) => apiClient.del<void>(`/private/roles/${id}`);
+/**
+ * The server's password reset policy (settings.passwordReset): a new account, or one an admin sets a password for,
+ * chooses its own password at the next sign-in. Saving writes only this setting.
+ */
+export const getPasswordResetPolicy = async (signal?: AbortSignal) =>
+  (await apiClient.get<{ passwordReset?: boolean } | null>('/private/settings', signal))?.passwordReset === true;
+export const savePasswordResetPolicy = (passwordReset: boolean) =>
+  apiClient.post<void>('/private/settings/passwordReset', { passwordReset });
 
 const messages: Record<string, string> = {
   'error.duplicate.login': 'That login is already in use.',

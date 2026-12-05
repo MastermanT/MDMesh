@@ -410,6 +410,27 @@
   "settings.updates.updaterUpdating": {
     "defaultMessage": "The updater is updating itself to {version}."
   },
+  "settings.users.passwordReset.help": {
+    "defaultMessage": "A new account, or one you set a password for, picks its own password at its next sign-in."
+  },
+  "settings.users.passwordReset.label": {
+    "defaultMessage": "Users choose their own password"
+  },
+  "settings.users.passwordReset.loadError": {
+    "defaultMessage": "Couldn’t load this setting."
+  },
+  "settings.users.passwordReset.retry": {
+    "defaultMessage": "Retry"
+  },
+  "settings.users.passwordReset.saved": {
+    "defaultMessage": "Password setting saved"
+  },
+  "settings.users.passwordReset.savedOff": {
+    "defaultMessage": "Passwords you set from now on stay until the user changes them."
+  },
+  "settings.users.passwordReset.savedOn": {
+    "defaultMessage": "Passwords you set from now on work for the first sign-in only."
+  },
   "ui.discard.dialog.description": {
     "defaultMessage": "What you entered in this dialog will be lost."
   },

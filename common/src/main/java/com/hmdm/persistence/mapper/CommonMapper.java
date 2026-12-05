@@ -155,6 +155,14 @@ public interface CommonMapper {
     })
     void saveMiscSettings(Settings settings);
 
+    /** Only settings.passwordReset: the misc group above would also write every other column it names. */
+    @Insert({
+            "INSERT INTO settings (passwordReset, customerId) VALUES (#{passwordReset}, #{customerId}) " +
+                    "ON CONFLICT ON CONSTRAINT settings_customer_unique DO " +
+                    "UPDATE SET passwordReset = EXCLUDED.passwordReset"
+    })
+    void savePasswordResetSetting(Settings settings);
+
     /** Saves the configuration for new devices and whether new devices are created, and no other setting. */
     @Insert({"INSERT INTO settings (createNewDevices, newDeviceConfigurationId, customerId) " +
             "VALUES (#{createNewDevices}, #{newDeviceConfigurationId}, #{customerId}) " +

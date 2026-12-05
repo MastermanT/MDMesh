@@ -155,6 +155,16 @@ public class CommonDAO extends AbstractDAO<Settings> {
     }
 
     /**
+     * Saves whether new accounts, and accounts an admin sets a password for, choose their own password at the next
+     * sign-in. Leaves the customer's other settings as they are.
+     */
+    public void savePasswordResetSetting(boolean passwordReset) {
+        Settings settings = new Settings();
+        settings.setPasswordReset(passwordReset);
+        insertRecord(settings, this.mapper::savePasswordResetSetting);
+    }
+
+    /**
      * Saves the design settings of a new customer account. Super-admin only (CustomerDAO.insertCustomer).
      * @param settings
      */
