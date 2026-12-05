@@ -1,5 +1,4 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import { useIntl } from 'react-intl';
 import { Link } from 'react-router';
 import { defineMessages, useIntl, type IntlShape, type MessageTag, type NoMessageValues } from 'react-intl';
 import {
