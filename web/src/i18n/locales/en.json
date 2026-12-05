@@ -129,13 +129,13 @@
     "defaultMessage": "Open (no password)"
   },
   "device.wifi.add.security.wep": {
-    "defaultMessage": "WEP (outdated, not secure)"
+    "defaultMessage": "WEP (not secure)"
   },
   "device.wifi.add.security.wpa": {
     "defaultMessage": "WPA/WPA2 Personal"
   },
   "device.wifi.add.security.wpa3": {
-    "defaultMessage": "WPA3 Personal (Android 11 or later)"
+    "defaultMessage": "WPA3 Personal (Android 11+)"
   },
   "device.wifi.add.ssid": {
     "defaultMessage": "Network name (SSID)"
