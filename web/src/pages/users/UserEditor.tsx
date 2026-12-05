@@ -301,7 +301,7 @@ export function UserEditor({
               label={target === 'new' ? 'Password' : 'New password'}
               help={
                 target === 'new'
-                  ? 'The server’s password reset policy applies at first sign-in.'
+                  ? 'With “Users choose their own password” on, this password works for the first sign-in only.'
                   : 'Leave both password fields blank to keep the current password. Setting a password ends the account’s existing sessions.'
               }
             >

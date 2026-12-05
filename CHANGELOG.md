@@ -26,6 +26,9 @@ New
   settings permission see the login, and the account it was sent as. Commands from before 0.7.0 say *sender not
   recorded*. Enrollment codes record who made them too. Factory resets from the legacy launcher stay in the audit log
   only.
+- Console: **Settings → Users & roles** has a switch for the server's password reset policy, **Users choose their own
+  password**. When it is on, a password you set for a new or existing account works for the first sign-in only. It
+  used to be settable only in the database.
 
 Fixes
 - Uploading a bundletool `.apks` that has `splits/` next to `standalones/` or `instant/` no longer installs those APKs

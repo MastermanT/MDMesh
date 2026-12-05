@@ -4,6 +4,7 @@
  * https://h-mdm.com
  *
  * Copyright (C) 2019 Headwind Solutions LLC (http://h-sms.com)
+ * Modified by the MDMesh contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +24,7 @@ package com.hmdm.rest.resource;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import javax.ws.rs.BadRequestException;
 import javax.ws.rs.Consumes;
 import javax.ws.rs.GET;
 import javax.ws.rs.POST;
@@ -221,6 +223,34 @@ public class SettingsResource {
             return Response.OK();
         } catch (Exception e) {
             log.error("Unexpected error when saving misc settings", e);
+            return Response.INTERNAL_ERROR();
+        }
+    }
+
+    // =================================================================================================================
+    @ApiOperation(
+            value = "Save the password reset policy",
+            notes = "Whether new accounts, and accounts an admin sets a password for, choose their own password at " +
+                    "the next sign-in. Only passwordReset is read from the body; the other settings stay as they are."
+    )
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @Path("/passwordReset")
+    public Response updatePasswordResetSetting(Settings settings) {
+        if (!SecurityContext.get().hasPermission("settings")) {
+            log.error("Unauthorized attempt to update settings by user " +
+                    SecurityContext.get().getCurrentUserName());
+            return Response.PERMISSION_DENIED();
+        }
+        if (settings == null) {
+            throw new BadRequestException();
+        }
+        try {
+            this.commonDAO.savePasswordResetSetting(settings.isPasswordReset());
+            return Response.OK();
+        } catch (Exception e) {
+            log.error("Unexpected error when saving the password reset setting", e);
             return Response.INTERNAL_ERROR();
         }
     }

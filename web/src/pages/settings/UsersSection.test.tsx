@@ -36,6 +36,7 @@ function open(
     path = '/settings',
     others = [account],
     current = null,
+    passwordReset = false,
   } = {} as {
     user?: AuthUser;
     manageUsers?: boolean;
@@ -44,6 +45,8 @@ function open(
     others?: ManagedUser[];
     /** What GET /users/current answers: the caller as the server has them now. */
     current?: AuthUser | null;
+    /** The server's password reset policy, as GET /settings answers it. */
+    passwordReset?: boolean;
   },
 ) {
   const fetch = stubApi((path) => {
@@ -66,6 +69,8 @@ function open(
         return account.groups;
       case '/configurations/list':
         return account.configurations;
+      case '/settings':
+        return { passwordReset, phoneNumberFormat: '+9 (999) 999-99-99', customPropertyName1: 'Asset tag' };
       default:
         return null;
     }
@@ -82,11 +87,11 @@ const body = (fetch: ReturnType<typeof open>, path: string, method = 'PUT') => {
   const call = fetch.mock.calls.find(([p, init]) => String(p).endsWith(path) && init?.method === method);
   return call ? JSON.parse(String(call[1]?.body)) : undefined;
 };
-/** Answers every write with `message` as the server's error, and the rest as before. */
-function refuseWrites(fetch: ReturnType<typeof open>, message: string) {
+/** Answers every write (by default PUT and DELETE) with `message` as the server's error, and the rest as before. */
+function refuseWrites(fetch: ReturnType<typeof open>, message: string, methods = ['PUT', 'DELETE']) {
   const original = fetch.getMockImplementation()!;
   fetch.mockImplementation((input, init) =>
-    init?.method === 'PUT' || init?.method === 'DELETE'
+    methods.includes(init?.method ?? 'GET')
       ? Promise.resolve(new Response(JSON.stringify({ status: 'ERROR', message, data: null })))
       : original(input, init),
   );
@@ -592,5 +597,72 @@ describe('Users & roles administration', () => {
     expect(screen.queryByRole('button', { name: 'More actions for operator' })).toBeNull();
     const row = screen.getByRole('button', { name: 'More actions for packer' }).closest('tr')!;
     await waitFor(() => expect(row.contains(document.activeElement)).toBe(true));
+  });
+});
+
+describe('Password reset policy', () => {
+  const policy = () => screen.findByRole('switch', { name: 'Users choose their own password' });
+
+  it('shows the server’s policy in Users & roles and saves only that setting', async () => {
+    const fetch = open();
+    const toggle = await policy();
+    await waitFor(() => expect(toggle).toHaveProperty('disabled', false));
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(within(screen.getByRole('region', { name: 'Users & roles' })).getByRole('switch')).toBe(toggle);
+
+    fireEvent.click(toggle);
+
+    expect(await screen.findByText('Password setting saved')).toBeTruthy();
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(body(fetch, '/private/settings/passwordReset', 'POST')).toEqual({ passwordReset: true });
+    expect(fetch.mock.calls.some(([p]) => String(p).endsWith('/settings/misc'))).toBe(false);
+    await settled();
+  });
+
+  it('turns a stored policy off', async () => {
+    const fetch = open({ passwordReset: true });
+    const toggle = await policy();
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+
+    fireEvent.click(toggle);
+
+    expect(await screen.findByText('Passwords you set from now on stay until the user changes them.')).toBeTruthy();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(body(fetch, '/private/settings/passwordReset', 'POST')).toEqual({ passwordReset: false });
+    await settled();
+  });
+
+  it('keeps the stored policy and says why when the save is refused', async () => {
+    const fetch = open({ passwordReset: true });
+    const toggle = await policy();
+    await waitFor(() => expect(toggle).toHaveProperty('disabled', false));
+    refuseWrites(fetch, 'Not allowed here.', ['POST']);
+
+    fireEvent.click(toggle);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Not allowed here.');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByText('Password setting saved')).toBeNull();
+    await settled();
+  });
+
+  it('leaves the switch off limits until the policy is read, with a retry when reading fails', async () => {
+    const fetch = open({ passwordReset: true });
+    const base = fetch.getMockImplementation()!;
+    let failures = 1;
+    fetch.mockImplementation(async (input, init) =>
+      String(input).endsWith('/private/settings') && failures-- > 0
+        ? new Response('', { status: 500 })
+        : base(input, init),
+    );
+    const toggle = await policy();
+    const help = await screen.findByText(/Couldn.t load this setting/);
+    expect(toggle).toHaveProperty('disabled', true);
+
+    fireEvent.click(within(help).getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+    expect(toggle).toHaveProperty('disabled', false);
+    await settled();
   });
 });

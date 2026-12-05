@@ -117,6 +117,27 @@
   "settings.updates.rolledBack": {
     "defaultMessage": "Rolled back from {from} to MDMesh {to} {ago}. Reload to use the {to} console."
   },
+  "settings.users.passwordReset.help": {
+    "defaultMessage": "A new account, or one you set a password for, picks its own password at its next sign-in."
+  },
+  "settings.users.passwordReset.label": {
+    "defaultMessage": "Users choose their own password"
+  },
+  "settings.users.passwordReset.loadError": {
+    "defaultMessage": "Couldn’t load this setting."
+  },
+  "settings.users.passwordReset.retry": {
+    "defaultMessage": "Retry"
+  },
+  "settings.users.passwordReset.saved": {
+    "defaultMessage": "Password setting saved"
+  },
+  "settings.users.passwordReset.savedOff": {
+    "defaultMessage": "Passwords you set from now on stay until the user changes them."
+  },
+  "settings.users.passwordReset.savedOn": {
+    "defaultMessage": "Passwords you set from now on work for the first sign-in only."
+  },
   "updates.card.rollbackFailed": {
     "defaultMessage": "Roll back failed"
   },

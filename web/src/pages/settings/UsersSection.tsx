@@ -38,6 +38,7 @@ import { loneButtonItem } from '../../ui/loneAction';
 import { useRefocusAfterRemove } from '../../ui/useRefocusAfterRemove';
 import { UserEditor } from '../users/UserEditor';
 import { RoleEditor } from '../users/RoleEditor';
+import { PasswordResetPolicy } from './PasswordResetPolicy';
 import './UsersSection.css';
 
 type Snapshot = {
@@ -335,6 +336,7 @@ export function UsersSection({
           ) : undefined
         }
       />
+      <PasswordResetPolicy />
       {error ? (
         <div className="v2-users-pad">
           <ErrorState thing="users and roles" detail={error} onRetry={() => setRevision((r) => r + 1)} />

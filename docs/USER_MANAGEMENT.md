@@ -19,6 +19,13 @@ reset policy. An edit without a password preserves any pending password reset. C
 and changing another account's email or password ask for your own current password, on the server too: API clients
 send its MD5 (hex) as `oldPassword` in the body of `PUT /rest/private/users` or `DELETE /rest/private/users/other/{id}`.
 
+**Users choose their own password**, at the top of the section, is that password reset policy (`settings.passwordReset`,
+off by default). When it is on, a password you give a new account, or set for an existing one, works for the next
+sign-in only: the console then asks the user to choose their own. Each organization has its own setting; on a
+multi-customer installation, the super-admin's organization's setting also applies to the first admin of a new
+customer. It takes effect for passwords set after the change. API clients with the `settings` permission save it with
+`POST /rest/private/settings/passwordReset` and `{"passwordReset": true}`, which leaves the other settings as they are.
+
 Access can cover all devices/configurations, or selected device groups/configurations. A restricted list with nothing
 selected grants access to none, and a new account starts that way. The editor loads the account's complete access
 lists before allowing a save, and an unavailable access-options request blocks saving so it cannot silently replace
